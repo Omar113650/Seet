@@ -10,14 +10,25 @@ class Base(DeclarativeBase):
     pass
 
 
+def _normalize_db_url(url: str) -> str:
+    """Normalizes Vercel/Neon Postgres URLs to SQLAlchemy's psycopg3 driver automatically."""
+    u = (url or "").strip()
+    if u.startswith("postgres://"):
+        return "postgresql+psycopg://" + u[len("postgres://"):]
+    if u.startswith("postgresql://") and not u.startswith("postgresql+psycopg://"):
+        return "postgresql+psycopg://" + u[len("postgresql://"):]
+    return u
+
+
 def _make_engine(url: str):
+    url = _normalize_db_url(url)
     kwargs = {"pool_pre_ping": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
     return create_engine(url, **kwargs)
 
 
-engine = _make_engine(get_settings().database_url)
+engine = _make_engine(get_settings().effective_database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

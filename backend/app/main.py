@@ -50,9 +50,12 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health():
+        from .db import is_postgres
+
         cur = get_settings()
-        return {"ok": True, "ai": "live" if cur.ai_live else "mock", "social": "live" if cur.social_live else "mock",
-                "images": cur.image_backend, "stock": cur.stock_backend or "off", "voice": cur.voice_backend}
+        return {"ok": True, "db": "postgres" if is_postgres() else "sqlite", "ai": "live" if cur.ai_live else "mock",
+                "social": "live" if cur.social_live else "mock", "images": cur.image_backend,
+                "stock": cur.stock_backend or "off", "voice": cur.voice_backend}
 
     @app.post("/api/cron/tick")
     def cron_tick(x_cron_secret: str = Header(default="")):

@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     # Core
     database_url: str = "sqlite:///./egbrand.db"
+    postgres_url: str = ""  # injected automatically by Vercel Neon integration
     jwt_secret: str = "dev-only-change-me"
     jwt_expire_minutes: int = 60 * 24 * 7
     token_encryption_key: str = ""  # Fernet key for social tokens; derived from jwt_secret when empty (dev only)
@@ -81,6 +82,17 @@ class Settings(BaseSettings):
             val = getattr(self, k.lower(), "")
             if val and not os.environ.get(k):
                 os.environ[k] = val
+
+    @property
+    def effective_database_url(self) -> str:
+        """Prefers real persistent Postgres (DATABASE_URL or Vercel Neon POSTGRES_URL) over local SQLite."""
+        db = (self.database_url or "").strip()
+        pg = (self.postgres_url or "").strip()
+        if db and not db.startswith("sqlite"):
+            return db
+        if pg:
+            return pg
+        return db or "sqlite:///./egbrand.db"
 
     @property
     def ai_live(self) -> bool:
