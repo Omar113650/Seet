@@ -48,18 +48,20 @@ export function GrowCtaFooter() {
   return (
     <section className="brz-grow-outer" id="footer">
       <div className="wrap brz-grow-inner">
-        <div className="brz-grow-center">
-          <span className="brz-grow-kicker">
-            <SparkIcon size={14} />
-            <span dir="ltr">READY TO GROW WITH SEET</span>
-          </span>
-          <h2>عايز مشروعك يبقى له صيت؟</h2>
-          <p className="brz-grow-lead">
-            احكيلنا عن مشروعك، وخلّي فريق تسويقك بالذكاء الاصطناعي يبدأ يجهّز الهوية والخطة والمحتوى.
-          </p>
-          <p className="brz-grow-prompt">
-            سيب إيميلك ورقم الموبايل عشان نبعتلك نماذج الشغل والديمو الفوري
-          </p>
+        <div className="brz-grow-split">
+          <div className="brz-grow-copy">
+            <span className="brz-grow-kicker">
+              <SparkIcon size={14} />
+              <span dir="ltr">READY TO GROW WITH SEET</span>
+            </span>
+            <h2>عايز مشروعك يبقى له صيت؟</h2>
+            <p className="brz-grow-lead">
+              احكيلنا عن مشروعك، وخلّي فريق تسويقك بالذكاء الاصطناعي يبدأ يجهّز الهوية والخطة والمحتوى.
+            </p>
+            <p className="brz-grow-prompt">
+              سيب إيميلك ورقم الموبايل عشان نبعتلك نماذج الشغل والديمو الفوري.
+            </p>
+          </div>
 
           <form className="brz-grow-form" onSubmit={submit}>
             <input
@@ -81,7 +83,7 @@ export function GrowCtaFooter() {
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>أوافق على استلام التحديثات ونماذج الأعمال</span>
             </label>
-            <button className="btn ink lg" type="submit" disabled={busy} style={{ alignSelf: "center", minWidth: 230 }}>
+            <button className="btn ink lg" type="submit" disabled={busy} style={{ width: "100%" }}>
               <span>{busy ? "جاري الإرسال..." : "تحميل ملف الأعمال"}</span>
               <ArrowDownIcon size={16} />
             </button>
