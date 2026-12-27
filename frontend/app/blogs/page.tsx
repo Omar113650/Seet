@@ -143,7 +143,7 @@ export default function BlogsPage() {
           </Reveal>
         )}
 
-        {/* Balanced Article Card Grid */}
+        {/* Organized Vertical Editorial List */}
         {gridItems.length === 0 ? (
           <div className="empty">
             <h3>مفيش مقالات مطابقة</h3>
@@ -153,13 +153,14 @@ export default function BlogsPage() {
             </button>
           </div>
         ) : (
-          <div className="journal-grid">
+          <div className="journal-list">
             {gridItems.map((a, idx) => {
               const isFav = favs.includes(a.slug);
+              const num = String(showFeatured ? idx + 2 : idx + 1).padStart(2, "0");
               return (
-                <Reveal key={a.slug} delay={idx * 50}>
-                  <Link href={`/blogs/${a.slug}`} className="journal-card">
-                    <div className="journal-card-media">
+                <Reveal key={a.slug} delay={idx * 45}>
+                  <Link href={`/blogs/${a.slug}`} className="journal-row-card">
+                    <div className="journal-row-media">
                       <ArticleCover article={a} />
                       <button
                         type="button"
@@ -170,15 +171,18 @@ export default function BlogsPage() {
                         <HeartIcon size={15} filled={isFav} />
                       </button>
                     </div>
-                    <div className="journal-card-body">
-                      <span className="tag gold" style={{ alignSelf: "flex-start" }}>{a.category}</span>
+                    <div className="journal-row-body">
+                      <div className="row" style={{ gap: 8 }}>
+                        <span className="zig-num" dir="ltr">{num}</span>
+                        <span className="tag gold">{a.category}</span>
+                      </div>
                       <h3>{a.title}</h3>
-                      <p className="small muted">{a.excerpt}</p>
+                      <p className="muted">{a.excerpt}</p>
                       <div className="journal-meta">
-                        <span>{a.date} · {a.readMinutes} دقائق</span>
+                        <span>{a.author} · {a.date} · {a.readMinutes} دقائق قراءة</span>
                         <span className="journal-read">
-                          <span>اقرأ</span>
-                          <ArrowLeftIcon size={14} />
+                          <span>اقرأ المقال</span>
+                          <ArrowLeftIcon size={15} />
                         </span>
                       </div>
                     </div>
