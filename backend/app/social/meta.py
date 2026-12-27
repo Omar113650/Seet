@@ -49,6 +49,8 @@ def _check(resp: httpx.Response) -> dict:
 
 def redirect_uri() -> str:
     s = get_settings()
+    if s.meta_redirect_uri.strip():
+        return s.meta_redirect_uri.strip()
     return f"{s.public_base_url.rstrip('/')}{s.meta_redirect_path}"
 
 

@@ -2539,6 +2539,115 @@ main > * { animation: pageFade 0.45s var(--ease-out) both; }
   .brands-search { max-width: none; }
 }
 
+/* ---------- Brand Kit Deliverables (/brands/[id]) ---------- */
+.bkit-score-card { gap: 16px; }
+.bkit-score-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.bkit-score-head > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.bkit-score-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 132px;
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(193, 9, 217, 0.2), rgba(56, 211, 159, 0.14));
+  border: 1px solid var(--line-strong);
+}
+.bkit-score-badge b {
+  font-family: var(--f-head);
+  font-size: 26px;
+  line-height: 1.05;
+  color: var(--fg);
+}
+.bkit-score-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bkit-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.bkit-score-pill.ok {
+  color: var(--ok-text);
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+}
+.bkit-swatches { display: flex; flex-direction: column; gap: 10px; }
+.bkit-sw-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.bkit-sw-dot {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  flex: none;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.bkit-sw-dot input[type="color"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.bkit-sw-info { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.bkit-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.bkit-code-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--fg);
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.bkit-code-btn:hover { border-color: var(--brand); color: var(--brand-text); }
+.bkit-lp-frame {
+  width: 100%;
+  height: 520px;
+  border-radius: 18px;
+  border: 1px solid var(--line-strong);
+  background: #070707;
+}
+
 /* ---------- Teleprompter (Nymera Mulberry Accents) ---------- */
 .prompter { position: fixed; inset: 0; z-index: 50; background: #070707; color: #F1F1F1; display: flex; flex-direction: column; }
 .prompter-cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }

@@ -24,8 +24,15 @@ export default function AdsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [adAccount, setAdAccount] = useState<SocialAccount | null>(null);
   const [insights, setInsights] = useState<Record<string, any>>({});
+  const [roasCfg, setRoasCfg] = useState({ cpm: brand.brief.market === "SA" ? 18 : 65, ctr: 2.2, conv: 4.5, aov: brand.brief.market === "SA" ? 220 : 650 });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+
+  const estImpressions = Math.round((Math.max(100, form.budget) / Math.max(1, roasCfg.cpm)) * 1000);
+  const estClicks = Math.round(estImpressions * (Math.max(0.1, roasCfg.ctr) / 100));
+  const estOrders = Math.round(estClicks * (Math.max(0.1, roasCfg.conv) / 100));
+  const estRevenue = estOrders * Math.max(1, roasCfg.aov);
+  const estRoas = form.budget > 0 ? estRevenue / form.budget : 0;
 
   const load = useCallback(async () => {
     const [camps, accts] = await Promise.all([
@@ -107,6 +114,39 @@ export default function AdsPage() {
           <span className="small muted">الميزانية اليومية: <b>{fmt(form.budget / Math.max(1, form.days))} {cur}</b></span>
         </div>
         {error && <p className="status err">{error}</p>}
+      </section>
+
+      <section className="panel">
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+          <div>
+            <p className="eyebrow">حاسبة العائد الإعلاني · ROAS Estimator</p>
+            <h3>احسب العائد المتوقع قبل ما تصرف جنيه</h3>
+            <p className="small muted">تقديرات استرشادية مبنية على ميزانيتك ({fmt(form.budget)} {cur}) ومتوسط تكلفة الوصول ومعدل التحويل في مجالك.</p>
+          </div>
+          <span className={`tag ${estRoas >= 3 ? "ok" : estRoas >= 1.5 ? "gold" : "bad"}`} dir="ltr" style={{ fontSize: 14, padding: "6px 14px" }}>
+            ROAS {estRoas.toFixed(2)}x
+          </span>
+        </div>
+        <div className="grid3">
+          <label className="f">تكلفة الألف ظهور CPM ({cur})
+            <input type="number" min={5} step={5} value={roasCfg.cpm} onChange={(e) => setRoasCfg({ ...roasCfg, cpm: Number(e.target.value) })} />
+          </label>
+          <label className="f">نسبة النقر CTR (%)
+            <input type="number" min={0.2} max={15} step={0.1} value={roasCfg.ctr} onChange={(e) => setRoasCfg({ ...roasCfg, ctr: Number(e.target.value) })} />
+          </label>
+          <label className="f">معدل التحويل لطلب (%)
+            <input type="number" min={0.5} max={40} step={0.5} value={roasCfg.conv} onChange={(e) => setRoasCfg({ ...roasCfg, conv: Number(e.target.value) })} />
+          </label>
+          <label className="f">متوسط قيمة الطلب ({cur})
+            <input type="number" min={10} step={10} value={roasCfg.aov} onChange={(e) => setRoasCfg({ ...roasCfg, aov: Number(e.target.value) })} />
+          </label>
+        </div>
+        <div className="kpi">
+          <div><span className="small muted">مشاهدات متوقعة</span><b>{fmt(estImpressions)}</b></div>
+          <div><span className="small muted">نقرات / رسايل</span><b>{fmt(estClicks)}</b></div>
+          <div><span className="small muted">طلبات متوقعة</span><b>{fmt(estOrders)}</b></div>
+          <div><span className="small muted">عائد المبيعات المتوقع</span><b style={{ color: estRoas >= 2 ? "var(--ok-text)" : "var(--warn-text)" }}>{fmt(estRevenue)} {cur}</b></div>
+        </div>
       </section>
 
       {plan && (

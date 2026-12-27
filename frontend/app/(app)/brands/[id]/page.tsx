@@ -1,21 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BriefForm from "@/components/BriefForm";
 import { useBrand } from "@/components/BrandFrame";
+import { CheckIcon, CopyIcon, SparkIcon } from "@/components/UiIcons";
 import { api, waitJob } from "@/lib/api";
+import {
+  bestWcag,
+  buildLandingPageHtml,
+  buildLogoSvg,
+  computeBrandScore,
+  downloadText,
+  drawBusinessCard,
+  hexToCmyk,
+  hexToRgb,
+} from "@/lib/brandKit";
 import { FONTS_AR, ICON_LABELS, ICONS } from "@/lib/catalog";
 import { downloadCanvas, drawLogo, nameOf, palette } from "@/lib/render";
 import type { Brand, Brief, Dna, Job } from "@/lib/types";
 
-function Logo({ dna, variant }: { dna: Dna; variant: number }) {
+const LOGO_LABELS = ["نسخة فاتحة", "نسخة داكنة", "نسخة شفافة (SVG)"];
+
+function Logo({ dna, variant }: { dna: Dna; variant: 0 | 1 | 2 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => { if (ref.current) drawLogo(ref.current, dna, variant); }, [dna, variant]);
+  const baseName = `${nameOf(dna).en || "logo"}-${variant + 1}`;
   return (
     <div className="card">
-      <canvas ref={ref} width={800} height={520} aria-label={`شعار ${nameOf(dna).ar}، شكل ${variant + 1}`} />
-      <button className="btn sm" type="button" onClick={() => ref.current && downloadCanvas(ref.current, `${nameOf(dna).en || "logo"}-${variant + 1}.png`)}>تحميل PNG</button>
+      <canvas ref={ref} width={800} height={520} aria-label={`شعار ${nameOf(dna).ar}، ${LOGO_LABELS[variant]}`} />
+      <div className="row" style={{ gap: 6, justifyContent: "space-between" }}>
+        <span className="small muted">{LOGO_LABELS[variant]}</span>
+        <div className="row" style={{ gap: 6 }}>
+          <button
+            className="btn sm outline-brand"
+            type="button"
+            onClick={() => downloadText(buildLogoSvg(dna, variant), `${baseName}.svg`, "image/svg+xml;charset=utf-8")}
+          >
+            SVG فكتور
+          </button>
+          <button
+            className="btn sm"
+            type="button"
+            onClick={() => ref.current && downloadCanvas(ref.current, `${baseName}.png`)}
+          >
+            PNG
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BusinessCardCanvas({
+  dna,
+  side,
+  info,
+}: {
+  dna: Dna;
+  side: 0 | 1;
+  info: { owner: string; role: string; phone: string; email: string; website: string };
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (ref.current) drawBusinessCard(ref.current, dna, side, info);
+  }, [dna, side, info]);
+  return (
+    <div className="card">
+      <canvas ref={ref} width={1050} height={600} aria-label={side === 0 ? "وجه بطاقة العمل الأمامي" : "وجه بطاقة العمل الخلفي"} style={{ borderRadius: 12, width: "100%", height: "auto" }} />
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <span className="small muted">{side === 0 ? "الوجه الأمامي · 1050×600" : "الوجه الخلفي · بيانات التواصل"}</span>
+        <button
+          className="btn sm"
+          type="button"
+          onClick={() => ref.current && downloadCanvas(ref.current, `${nameOf(dna).en || "brand"}-card-${side === 0 ? "front" : "back"}.png`)}
+        >
+          تحميل PNG
+        </button>
+      </div>
     </div>
   );
 }
@@ -26,7 +88,24 @@ export default function IdentityPage() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [editBrief, setEditBrief] = useState(false);
+  const [copiedHex, setCopiedHex] = useState("");
+  const [copiedHtml, setCopiedHtml] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [cardInfo, setCardInfo] = useState({
+    owner: brand.name || "",
+    role: "المؤسس والمدير العام",
+    phone: "+20 100 000 0000",
+    email: "hello@brand.com",
+    website: "www.brand.com",
+  });
   const d = brand.dna;
+
+  useEffect(() => {
+    if (brand.name && !cardInfo.owner) setCardInfo((prev) => ({ ...prev, owner: brand.name }));
+  }, [brand.name, cardInfo.owner]);
+
+  const brandScore = useMemo(() => computeBrandScore(brand), [brand]);
+  const landingHtml = useMemo(() => (d ? buildLandingPageHtml(brand) : ""), [brand, d]);
 
   async function patch(body: Partial<Dna>) {
     try { setBrand(await api<Brand>(`/api/brands/${brand.id}/dna`, { method: "PATCH", body })); }
@@ -45,10 +124,19 @@ export default function IdentityPage() {
     finally { setBusy(false); setStatus(""); }
   }
 
+  async function copy(val: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(val);
+      if (key === "html") { setCopiedHtml(true); setTimeout(() => setCopiedHtml(false), 1800); }
+      else { setCopiedHex(key); setTimeout(() => setCopiedHex(""), 1400); }
+    } catch { setError("انسخ الكود يدوياً"); }
+  }
+
   const controls = (
     <div className="row">
       <button className="btn sm" type="button" onClick={() => setEditBrief(!editBrief)}>{editBrief ? "إلغاء" : "عدّل وصف المشروع"}</button>
       <button className="btn sm" type="button" disabled={busy} onClick={() => regenerate()}>ولّد هوية جديدة</button>
+      <button className="btn sm outline-brand" type="button" onClick={() => window.print()}>حفظ دليل الهوية PDF</button>
       {status && <span className="status">{status}</span>}
       {error && <span className="status err">{error}</span>}
     </div>
@@ -71,13 +159,31 @@ export default function IdentityPage() {
   const p = palette(d), n = nameOf(d);
   const total = d.pillars.reduce((a, x) => a + x.share, 0) || 1;
   const pillColors = [p.primary, p.accent, p.secondary, p.light];
+
   return (
     <>
       {controls}
-      <section className="panel">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{n.ar} <span className="muted" style={{ fontWeight: 400 }}>{n.en}</span></h2>
-          <p className="muted">{d.tagline_ar}{d.tagline_en ? ` · ${d.tagline_en}` : ""}</p>
+
+      {/* Brand Score + Summary */}
+      <section className="panel bkit-score-card">
+        <div className="bkit-score-head">
+          <div>
+            <p className="eyebrow">مؤشر قوة البراند · Brand Score</p>
+            <h2>{n.ar} <span className="muted" style={{ fontWeight: 400 }}>{n.en}</span></h2>
+            <p className="muted">{d.tagline_ar}{d.tagline_en ? ` · ${d.tagline_en}` : ""}</p>
+          </div>
+          <div className="bkit-score-badge">
+            <b dir="ltr">{brandScore.score}/100</b>
+            <span className="small muted">{brandScore.score >= 80 ? "جاهز للإطلاق" : brandScore.score >= 60 ? "شبه مكتمل" : "استكمل المراحل"}</span>
+          </div>
+        </div>
+        <div className="bkit-score-items">
+          {brandScore.items.map((it) => (
+            <div key={it.label} className={`bkit-score-pill ${it.ok ? "ok" : ""}`}>
+              {it.ok ? <CheckIcon size={13} /> : <SparkIcon size={13} />}
+              <span>{it.label}</span>
+            </div>
+          ))}
         </div>
         <div className="names">{d.names.map((x, i) => (
           <button key={i} type="button" className="namecard" aria-pressed={(d.chosen || 0) === i} onClick={() => patch({ chosen: i })}>
@@ -85,9 +191,14 @@ export default function IdentityPage() {
           </button>
         ))}</div>
       </section>
+
+      {/* Logos: PNG + True SVG Vector */}
       <section className="panel">
-        <div className="row" style={{ justifyContent: "space-between" }}><h3>الشعار</h3><span className="small muted">مرسوم بالكود بخط {d.font_ar}</span></div>
-        <div className="grid3">{[0, 1, 2].map((v) => <Logo key={v} dna={d} variant={v} />)}</div>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h3>الشعار الفكتور والـ PNG</h3>
+          <span className="small muted">ملفات أصلية قابلة للتكبير لأي مقاس بدون فقدان الجودة · خط {d.font_ar}</span>
+        </div>
+        <div className="grid3">{([0, 1, 2] as const).map((v) => <Logo key={v} dna={d} variant={v} />)}</div>
         <div className="grid2">
           <label className="f" htmlFor="icon">الأيقونة
             <select id="icon" value={d.icon} onChange={(e) => patch({ icon: e.target.value })}>
@@ -101,26 +212,111 @@ export default function IdentityPage() {
           </label>
         </div>
       </section>
+
+      {/* Colors (HEX + RGB + CMYK + WCAG) & Fonts */}
       <div className="grid2">
-        <section className="panel"><h3>الألوان</h3>
-          <div className="sw">{d.palette.map((x, i) => (
-            <div key={x.role + i}><i style={{ background: x.hex }} />
-              <span>{x.name || x.role}<br />
-                <label className="small muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <code dir="ltr">{x.hex}</code>
-                  <input type="color" value={x.hex} aria-label={`غيّر اللون ${x.name}`} style={{ width: 28, height: 22, border: 0, background: "none", padding: 0 }}
-                    onChange={(e) => patch({ palette: d.palette.map((c, j) => (j === i ? { ...c, hex: e.target.value } : c)) })} />
-                </label>
-              </span>
-            </div>
-          ))}</div>
+        <section className="panel">
+          <h3>منظومة الألوان (HEX · RGB · CMYK · WCAG)</h3>
+          <div className="bkit-swatches">
+            {d.palette.map((x, i) => {
+              const rgb = hexToRgb(x.hex);
+              const cmyk = hexToCmyk(x.hex);
+              const wcag = bestWcag(x.hex);
+              return (
+                <div key={x.role + i} className="bkit-sw-row">
+                  <label className="bkit-sw-dot" style={{ background: x.hex }} title={`غيّر لون ${x.name}`}>
+                    <input
+                      type="color"
+                      value={x.hex}
+                      aria-label={`غيّر اللون ${x.name}`}
+                      onChange={(e) => patch({ palette: d.palette.map((c, j) => (j === i ? { ...c, hex: e.target.value } : c)) })}
+                    />
+                  </label>
+                  <div className="bkit-sw-info">
+                    <div className="row" style={{ gap: 8, justifyContent: "space-between" }}>
+                      <b>{x.name || x.role}</b>
+                      <span className={`tag ${wcag.grade === "AAA" ? "ok" : "gold"}`} dir="ltr">
+                        WCAG {wcag.grade} · {wcag.ratio}:1
+                      </span>
+                    </div>
+                    <div className="bkit-codes" dir="ltr">
+                      <button type="button" className="bkit-code-btn" onClick={() => copy(x.hex, x.hex + i)}>
+                        {copiedHex === x.hex + i ? "Copied ✓" : x.hex.toUpperCase()}
+                      </button>
+                      <span>RGB {rgb.r}, {rgb.g}, {rgb.b}</span>
+                      <span>CMYK {cmyk.c}/{cmyk.m}/{cmyk.y}/{cmyk.k}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
-        <section className="panel"><h3>الخطوط</h3>
+        <section className="panel">
+          <h3>الخطوط والتيبوغرافيا</h3>
           <p style={{ fontFamily: `'${d.font_ar}', serif`, fontSize: 34, lineHeight: 1.4 }}>{n.ar} · {d.tagline_ar}</p>
           <p style={{ fontFamily: `'${d.font_en}', serif`, fontSize: 22 }} dir="ltr">{n.en} — {d.tagline_en}</p>
           <p className="small muted">العناوين: {d.font_ar} · الإنجليزي: {d.font_en} · النص: IBM Plex Sans Arabic</p>
         </section>
       </div>
+
+      {/* Double-Sided Business Card Generator */}
+      <section className="panel">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div>
+            <p className="eyebrow">أصول الطباعة · Print Kit</p>
+            <h3>بطاقة عمل مزدوجة الوجهين (جاهزة للمطبعة)</h3>
+          </div>
+        </div>
+        <div className="grid3">
+          <label className="f">الاسم على الكارت<input type="text" value={cardInfo.owner} onChange={(e) => setCardInfo({ ...cardInfo, owner: e.target.value })} /></label>
+          <label className="f">المسمى الوظيفي<input type="text" value={cardInfo.role} onChange={(e) => setCardInfo({ ...cardInfo, role: e.target.value })} /></label>
+          <label className="f">رقم الموبايل<input type="text" dir="ltr" value={cardInfo.phone} onChange={(e) => setCardInfo({ ...cardInfo, phone: e.target.value })} /></label>
+          <label className="f">البريد الإلكتروني<input type="text" dir="ltr" value={cardInfo.email} onChange={(e) => setCardInfo({ ...cardInfo, email: e.target.value })} /></label>
+          <label className="f">الموقع الإلكتروني<input type="text" dir="ltr" value={cardInfo.website} onChange={(e) => setCardInfo({ ...cardInfo, website: e.target.value })} /></label>
+        </div>
+        <div className="grid2">
+          <BusinessCardCanvas dna={d} side={0} info={cardInfo} />
+          <BusinessCardCanvas dna={d} side={1} info={cardInfo} />
+        </div>
+      </section>
+
+      {/* Landing Page HTML/CSS Export */}
+      <section className="panel">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div>
+            <p className="eyebrow">صفحة الهبوط التعريفية · HTML / CSS</p>
+            <h3>كود صفحة هبوط كاملة متجاوبة جاهزة للرفع</h3>
+            <p className="small muted">مبنية بألوان براندك وخطوطه العربية وقيمته المضافة مع زر واتساب مباشر.</p>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn sm" type="button" onClick={() => setShowPreview(!showPreview)}>
+              {showPreview ? "إخفاء المعاينة" : "معاينة حية"}
+            </button>
+            <button className="btn sm outline-brand" type="button" onClick={() => copy(landingHtml, "html")}>
+              <CopyIcon size={14} />
+              <span>{copiedHtml ? "اتنسخ الكود ✓" : "نسخ الكود"}</span>
+            </button>
+            <button
+              className="btn sm primary"
+              type="button"
+              onClick={() => downloadText(landingHtml, `${nameOf(d).en || "brand"}-landing.html`, "text/html;charset=utf-8")}
+            >
+              تحميل HTML
+            </button>
+          </div>
+        </div>
+        {showPreview && (
+          <iframe
+            title={`معاينة صفحة هبوط ${n.ar}`}
+            srcDoc={landingHtml}
+            sandbox=""
+            className="bkit-lp-frame"
+          />
+        )}
+      </section>
+
+      {/* Voice & Pillars */}
       <div className="grid2">
         <section className="panel"><h3>الشخصية والنبرة</h3>
           <div className="row">{d.personality.map((x) => <span key={x} className="tag gold">{x}</span>)}</div>
