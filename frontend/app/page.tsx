@@ -251,26 +251,91 @@ export default function Landing() {
         </Reveal>
       </section>
 
-      {/* 4. Ultra-Clean 4-Step Horizontal Timeline */}
+      {/* 4. Signature Wavy Road Timeline ("طريقتنا") */}
       <section className="wrap pub-section" id="how">
         <Reveal>
           <div className="how-band">
-            <div className="pub-sec-head">
+            <div className="pub-sec-head how-head">
               <div>
                 <p className="eyebrow">طريقتنا</p>
                 <h2>4 خطوات وتبدأ تنشر</h2>
+                <p className="muted" style={{ marginTop: 6 }}>نسمعك… نفهم مشروعك… نجهّز… نقيس ونحسّن.</p>
               </div>
               <Link className="btn primary sm" href={start}>ابدأ الآن</Link>
             </div>
 
-            <div className="how-timeline">
-              {HOW_STEPS.map((st) => (
-                <div key={st.num} className={`how-step ${st.highlight ? "hi" : ""}`}>
-                  <span className="how-num" dir="ltr">{st.num}</span>
-                  <h3>{st.title}</h3>
-                  <p>{st.desc}</p>
-                </div>
-              ))}
+            <div className="how-road">
+              <svg
+                className="how-road-svg"
+                viewBox="0 0 1120 120"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="seet-road-grad" x1="100%" y1="0%" x2="0%" y2="0%">
+                    <stop offset="0%" stopColor="#C109D9" />
+                    <stop offset="60%" stopColor="#E45AF5" />
+                    <stop offset="100%" stopColor="#BC6ECC" />
+                  </linearGradient>
+                  <filter id="seet-road-glow" x="-10%" y="-40%" width="120%" height="180%">
+                    <feGaussianBlur stdDeviation="3.5" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+                {/* Continuing dashed trail toward Step 4 and beyond */}
+                <path
+                  className="how-road-dashed"
+                  d="M 420 50 C 310 18, 225 96, 140 72 C 95 60, 62 42, 24 56"
+                  fill="none"
+                  stroke="#BC6ECC"
+                  strokeOpacity="0.48"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray="7 10"
+                />
+                {/* Soft glow under the active solid road */}
+                <path
+                  d="M 1096 62 C 1052 38, 1020 44, 980 56 C 890 84, 790 88, 700 62 C 610 34, 510 18, 420 50"
+                  fill="none"
+                  stroke="#C109D9"
+                  strokeOpacity="0.32"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  filter="url(#seet-road-glow)"
+                />
+                {/* Solid wavy road from right (1) through (2) to (3) */}
+                <path
+                  className="how-road-solid"
+                  d="M 1096 62 C 1052 38, 1020 44, 980 56 C 890 84, 790 88, 700 62 C 610 34, 510 18, 420 50"
+                  fill="none"
+                  stroke="url(#seet-road-grad)"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+
+              <div className="how-timeline">
+                {HOW_STEPS.map((st, idx) => {
+                  const arDigits = ["١", "٢", "٣", "٤"];
+                  return (
+                    <div
+                      key={st.num}
+                      className={`how-step ${st.highlight ? "hi" : ""}`}
+                      style={{ transitionDelay: `${idx * 70}ms` }}
+                    >
+                      <div className="how-marker">
+                        <span className="how-marker-shadow" aria-hidden="true" />
+                        <span className="how-num">{arDigits[idx] || st.num}</span>
+                      </div>
+                      <h3>{st.title}</h3>
+                      <p>{st.desc}</p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </Reveal>
