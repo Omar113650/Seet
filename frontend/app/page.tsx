@@ -192,8 +192,8 @@ export default function Landing() {
         </section>
       </Reveal>
 
-      {/* 3. Alternating Left / Right 3D Editorial Showcase (replaces dense text walls!) */}
-      <section className="wrap pub-section zig-section" id="kit" style={{ borderTop: 0 }}>
+      {/* 3. Sticky Stacking Cards Showcase (smooth scroll overlap like seet-peach!) */}
+      <section className="wrap pub-section stack-section" id="kit" style={{ borderTop: 0 }}>
         <Reveal>
           <div className="zig-head">
             <p className="eyebrow">بنعمل إيه</p>
@@ -201,42 +201,44 @@ export default function Landing() {
           </div>
         </Reveal>
 
-        <div className="zig-list">
-          {SHOWCASE_ROWS.map((row) => (
-            <Reveal key={row.id} delay={40}>
-              <article className={`zig-row ${row.reverse ? "reverse" : ""}`}>
-                <div className="zig-copy">
-                  <div className="row" style={{ gap: 10 }}>
-                    <span className="zig-num" dir="ltr">{row.num}</span>
-                    <span className="tag gold">{row.eyebrow}</span>
-                  </div>
-                  <h3>{row.title}</h3>
-                  <p className="muted">{row.desc}</p>
-                  <div className="zig-pills">
-                    {row.pills.map((p) => (
-                      <span key={p} className="tag">{p}</span>
-                    ))}
-                  </div>
-                  <div>
-                    <Link className="btn outline-brand sm" href={row.href}>
-                      <span>{row.cta}</span>
-                      <ArrowLeftIcon size={14} />
-                    </Link>
-                  </div>
+        <div className="stack-deck">
+          {SHOWCASE_ROWS.map((row, idx) => (
+            <article
+              key={row.id}
+              className={`stack-card stack-tone-${idx + 1}`}
+              style={{ top: `${92 + idx * 22}px`, zIndex: idx + 1 }}
+            >
+              <div className="stack-copy">
+                <div className="row" style={{ gap: 10 }}>
+                  <span className="stack-num" dir="ltr">{row.num}</span>
+                  <span className="stack-kicker">{row.eyebrow}</span>
                 </div>
+                <h3>{row.title}</h3>
+                <p>{row.desc}</p>
+                <div className="stack-pills">
+                  {row.pills.map((p) => (
+                    <span key={p} className="stack-pill">{p}</span>
+                  ))}
+                </div>
+                <div style={{ marginTop: 6 }}>
+                  <Link className="stack-cta" href={row.href}>
+                    <span>{row.cta}</span>
+                    <ArrowLeftIcon size={15} />
+                  </Link>
+                </div>
+              </div>
 
-                <div className="zig-visual">
-                  <div className="zig-frame">
-                    <ServiceCardArt id={row.id} alt={row.title} />
-                  </div>
+              <div className="stack-visual">
+                <div className="stack-frame">
+                  <ServiceCardArt id={row.id} alt={row.title} />
                 </div>
-              </article>
-            </Reveal>
+              </div>
+            </article>
           ))}
         </div>
 
         <Reveal>
-          <div className="coord-banner" style={{ marginTop: 12 }}>
+          <div className="coord-banner" style={{ marginTop: 18 }}>
             <div style={{ maxWidth: 640 }}>
               <span className="tag gold">المنسّق · 10 وكلاء بأمر واحد</span>
               <h3 style={{ marginTop: 8, fontSize: 20 }}>
