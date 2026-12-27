@@ -10,6 +10,7 @@ from ..models import Company, User
 from ..security import create_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+v1_router = APIRouter(prefix="/api/v1/auth", tags=["auth-v1"])
 
 
 class RegisterIn(BaseModel):
@@ -54,3 +55,9 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
 @router.get("/me")
 def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return _me(user, db.get(Company, user.company_id))
+
+
+# Aliases for /api/v1/auth compatibility
+v1_router.add_api_route("/register", register, methods=["POST"])
+v1_router.add_api_route("/login", login, methods=["POST"])
+v1_router.add_api_route("/me", me, methods=["GET"])

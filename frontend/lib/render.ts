@@ -269,19 +269,22 @@ export async function drawPost(cv: HTMLCanvasElement, dna: Dna, post: PostLike) 
   } else if (layout === "offer") {
     ctx.fillStyle = p.dark; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = p.primary;
-    ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W, H * 0.34); ctx.lineTo(W * 0.55, 0); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, H * 0.72); ctx.lineTo(W * 0.38, H); ctx.closePath(); ctx.fill();
-    const r = tall ? 250 : 190, cx = W / 2, cy = tall ? 560 : 330;
+    ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W, H * 0.3); ctx.lineTo(W * 0.56, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, H * 0.74); ctx.lineTo(W * 0.36, H); ctx.closePath(); ctx.fill();
+    const r = tall ? 205 : 165, cx = W / 2, cy = tall ? 430 : 285;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = p.accent; ctx.fill();
-    ctx.beginPath(); ctx.arc(cx, cy, r - 18, 0, Math.PI * 2); ctx.strokeStyle = rgba(onColor(p.accent, p.dark, p.light), 0.35); ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r - 16, 0, Math.PI * 2); ctx.strokeStyle = rgba(onColor(p.accent, p.dark, p.light), 0.35); ctx.lineWidth = 4; ctx.stroke();
     const bt = badgeText || "عرض خاص";
     ctx.fillStyle = onColor(p.accent, p.dark, p.light); ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    fit(ctx, bt, 800, tall ? 118 : 92, dna.font_ar, r * 1.6, 40); ctx.fillText(bt, cx, cy + 4);
+    fit(ctx, bt, 800, tall ? 96 : 78, dna.font_ar, r * 1.55, 36); ctx.fillText(bt, cx, cy + 4);
     const block = { x: M, w: W - 2 * M, align: "center" as CanvasTextAlign, head: post.headline, sub, cta: post.cta, headFam: dna.font_ar,
-      headMax: tall ? 104 : 78, headLines: 2, fg: p.light, subFg: rgba(p.light, 0.8), ctaBg: p.accent, ctaFg: onColor(p.accent, p.dark, p.light) };
-    const top = cy + r + (tall ? 90 : 50);
+      headMax: tall ? 94 : 72, headLines: 2, fg: p.light, subFg: rgba(p.light, 0.84), ctaBg: p.accent, ctaFg: onColor(p.accent, p.dark, p.light) };
+    const h = textBlock(ctx, { ...block, y: 0, draw: false });
+    const availTop = cy + r + (tall ? 80 : 48);
+    const availBottom = H - (tall ? 150 : 120);
+    const top = Math.max(availTop, availTop + Math.max(0, (availBottom - availTop - h) / 2));
     textBlock(ctx, { ...block, y: top, draw: true });
-    brandMark(ctx, dna, W / 2, H - 70, p.light, "center", 36);
+    brandMark(ctx, dna, W / 2, H - 72, p.light, "center", 36);
   } else if (layout === "minimal") {
     ctx.fillStyle = p.light; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = p.primary; ctx.lineWidth = 3; rrect(ctx, 44, 44, W - 88, H - 88, 8); ctx.stroke();

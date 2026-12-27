@@ -72,6 +72,8 @@ class Post(Base):
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
     image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # final rendered design
     video_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # rendered reel (MP4)
+    # Quality Guard review before approval (dialect, claims, rights)
+    quality_review: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Publishing
     status: Mapped[str] = mapped_column(String(20), default="draft", index=True)  # draft|scheduled|publishing|published|failed
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
@@ -81,6 +83,62 @@ class Post(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)  # real engagement read back from the platforms
     metrics_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Trend(Base):
+    """Market trend spotted by the Trend Radar agent, with an expiration window and 1-click conversion to a Post."""
+
+    __tablename__ = "trends"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    company_id: Mapped[str] = mapped_column(ForeignKey("companies.id"), index=True)
+    brand_id: Mapped[str] = mapped_column(ForeignKey("brands.id"), index=True)
+    market: Mapped[str] = mapped_column(String(10), default="EG")
+    title: Mapped[str] = mapped_column(String(240))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    angle: Mapped[str] = mapped_column(Text, default="")
+    hook: Mapped[str] = mapped_column(String(240), default="")
+    caption: Mapped[str] = mapped_column(Text, default="")
+    hashtags: Mapped[list] = mapped_column(JSON, default=list)
+    format: Mapped[str] = mapped_column(String(10), default="post")  # post | reel | story
+    category: Mapped[str] = mapped_column(String(80), default="تريند عام")
+    relevance: Mapped[int] = mapped_column(Integer, default=85)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="active", index=True)  # active | used | dismissed
+    post_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MonthlyReport(Base):
+    """Monthly performance analysis comparing real results against strategy KPIs and feeding updates back."""
+
+    __tablename__ = "monthly_reports"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    company_id: Mapped[str] = mapped_column(ForeignKey("companies.id"), index=True)
+    brand_id: Mapped[str] = mapped_column(ForeignKey("brands.id"), index=True)
+    month: Mapped[str] = mapped_column(String(7), index=True)  # YYYY-MM
+    summary: Mapped[str] = mapped_column(Text, default="")
+    stats: Mapped[dict] = mapped_column(JSON, default=dict)
+    kpi_progress: Mapped[list] = mapped_column(JSON, default=list)
+    wins: Mapped[list] = mapped_column(JSON, default=list)
+    gaps: Mapped[list] = mapped_column(JSON, default=list)
+    recommendations: Mapped[list] = mapped_column(JSON, default=list)
+    strategy_updates: Mapped[dict] = mapped_column(JSON, default=dict)
+    applied_to_strategy: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Lead(Base):
+    """Public contact form and portfolio download leads from the marketing site."""
+
+    __tablename__ = "leads"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    full_name: Mapped[str] = mapped_column(String(200), default="")
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    phone: Mapped[str] = mapped_column(String(60), default="")
+    message: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(40), default="contact")  # contact | portfolio | b2b
+    consent: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

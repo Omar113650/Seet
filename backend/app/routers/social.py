@@ -1,20 +1,34 @@
+import os
+import re
+from pathlib import Path
+from urllib.parse import quote
+
 import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..deps import current_user
+from ..deps import current_user, is_admin
 from ..models import SocialAccount, User
-from ..security import create_token, decode_token, encrypt
+from ..security import create_token, decode_token, decrypt, encrypt
 from ..serializers import account_out
 from ..social import meta
 
 router = APIRouter(prefix="/api/social", tags=["social"])
 PLATFORMS = ["instagram", "facebook", "tiktok", "snapchat", "x"]
+MOCK_PLATFORMS = [*PLATFORMS, "meta_ads"]
+PLATFORM_NAMES = {
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "tiktok": "TikTok",
+    "snapchat": "Snapchat",
+    "x": "X",
+    "meta_ads": "Meta Ads Manager",
+}
 
 
 class MockConnectIn(BaseModel):
@@ -25,11 +39,42 @@ class TokenIn(BaseModel):
     token: str
 
 
-def save_meta_assets(db: Session, company_id: str, token: str, assets: dict) -> list[SocialAccount]:
-    """One connection per platform per company in the MVP: the first page with Instagram wins."""
+class MetaConfigIn(BaseModel):
+    app_id: str = Field(min_length=6, max_length=64)
+    app_secret: str = Field(min_length=12, max_length=128)
+
+
+def _write_env_values(updates: dict[str, str]) -> None:
+    """Safely updates specific keys in backend/.env while preserving all other settings."""
+    env_path = Path(__file__).resolve().parents[2] / ".env"
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    seen: set[str] = set()
+    out: list[str] = []
+    for line in lines:
+        m = re.match(r"^\s*([A-Z0-9_]+)\s*=", line)
+        if m and m.group(1) in updates:
+            key = m.group(1)
+            out.append(f"{key}={updates[key]}")
+            seen.add(key)
+        else:
+            out.append(line)
+    for key, val in updates.items():
+        if key not in seen:
+            out.append(f"{key}={val}")
+    env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
+def save_meta_assets(db: Session, company_id: str, token: str, assets: dict, *, replace_ads: bool = True) -> list[SocialAccount]:
+    """Saves connected Meta assets (Facebook Page, linked Instagram Business account, and Ad Account)."""
     pages = sorted(assets["pages"], key=lambda p: 0 if p.get("instagram_business_account") else 1)
-    db.execute(delete(SocialAccount).where(SocialAccount.company_id == company_id,
-                                           SocialAccount.platform.in_(["facebook", "instagram", "meta_ads"])))
+    to_replace = []
+    if pages:
+        to_replace.extend(["facebook", "instagram"])
+    if assets.get("ad_accounts") or replace_ads:
+        to_replace.append("meta_ads")
+    if to_replace:
+        db.execute(delete(SocialAccount).where(SocialAccount.company_id == company_id,
+                                               SocialAccount.platform.in_(to_replace)))
     saved = []
     if pages:
         page = pages[0]
@@ -51,8 +96,40 @@ def save_meta_assets(db: Session, company_id: str, token: str, assets: dict) -> 
 @router.get("/status")
 def status():
     s = get_settings()
-    return {"live": s.social_live, "meta_configured": bool(s.meta_app_id and s.meta_app_secret),
-            "platforms": PLATFORMS, "live_platforms": sorted(["facebook", "instagram"]), "token_connect": True}
+    return {
+        "live": s.social_live,
+        "meta_configured": bool(s.meta_app_id and s.meta_app_secret),
+        "redirect_uri": meta.redirect_uri(),
+        "platforms": PLATFORMS,
+        "live_platforms": sorted(["facebook", "instagram"]),
+        "token_connect": True,
+    }
+
+
+@router.post("/meta/configure")
+def configure_meta(body: MetaConfigIn, user: User = Depends(current_user)):
+    """Saves META_APP_ID and META_APP_SECRET to backend/.env and activates live OAuth immediately."""
+    s = get_settings()
+    if s.admin_emails.strip() and not is_admin(user):
+        raise HTTPException(403, "الإعداد ده للأدمن فقط")
+    app_id = body.app_id.strip()
+    app_secret = body.app_secret.strip()
+    if not app_id.isdigit():
+        raise HTTPException(422, "META_APP_ID لازم يكون أرقام فقط من صفحة تطبيق Meta")
+    if "\n" in app_secret or "\r" in app_secret:
+        raise HTTPException(422, "قيمة App Secret غير صالحة")
+    _write_env_values({"META_APP_ID": app_id, "META_APP_SECRET": app_secret})
+    os.environ["META_APP_ID"] = app_id
+    os.environ["META_APP_SECRET"] = app_secret
+    get_settings.cache_clear()
+    new_s = get_settings()
+    return {
+        "ok": True,
+        "live": new_s.social_live,
+        "meta_configured": bool(new_s.meta_app_id and new_s.meta_app_secret),
+        "redirect_uri": meta.redirect_uri(),
+        "message": "تم حفظ إعدادات تطبيق Meta وتفعيل الربط الرسمي بـ Facebook فوراً!",
+    }
 
 
 @router.get("/accounts")
@@ -71,18 +148,66 @@ def disconnect(account_id: str, user: User = Depends(current_user), db: Session 
     return {"ok": True}
 
 
+@router.post("/accounts/{account_id}/verify")
+def verify_account(account_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Verifies that a connected social account is active and reachable."""
+    acct = db.get(SocialAccount, account_id)
+    if not acct or acct.company_id != user.company_id:
+        raise HTTPException(404, "الحساب مش موجود")
+    if acct.provider == "mock":
+        return {
+            "ok": True,
+            "live": False,
+            "platform": acct.platform,
+            "name": acct.name,
+            "message": "الحساب التجريبي شغال وجاهز للجدولة والنشر والنتائج التجريبية.",
+        }
+    try:
+        token = decrypt(acct.access_token_enc)
+        _, assets = meta.assets_from_token(token)
+        pages = assets.get("pages") or []
+        return {
+            "ok": True,
+            "live": True,
+            "platform": acct.platform,
+            "name": acct.name,
+            "pages_count": len(pages),
+            "message": f"الاتصال بـ Meta شغال تمام ({acct.name}).",
+        }
+    except meta.MetaError as exc:
+        return {"ok": False, "live": True, "platform": acct.platform, "name": acct.name, "message": str(exc)}
+
+
 @router.post("/mock/connect")
 def mock_connect(body: MockConnectIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if get_settings().social_live:
         raise HTTPException(409, "الربط التجريبي مقفول في وضع النشر الحقيقي")
-    if body.platform not in PLATFORMS:
+    if body.platform not in MOCK_PLATFORMS:
         raise HTTPException(422, "منصة غير معروفة")
     db.execute(delete(SocialAccount).where(SocialAccount.company_id == user.company_id, SocialAccount.platform == body.platform))
+    label = PLATFORM_NAMES.get(body.platform, body.platform)
     acct = SocialAccount(company_id=user.company_id, provider="mock", platform=body.platform,
-                         external_id=f"mock-{body.platform}", name=f"حساب تجريبي ({body.platform})")
+                         external_id=f"mock-{body.platform}", name=f"حساب {label} تجريبي")
     db.add(acct)
     db.commit()
     return account_out(acct)
+
+
+@router.post("/mock/connect-all")
+def mock_connect_all(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """One-click demo setup: connects Facebook, Instagram, and Meta Ads Manager for full workflow testing."""
+    if get_settings().social_live:
+        raise HTTPException(409, "الربط التجريبي مقفول في وضع النشر الحقيقي")
+    targets = ["facebook", "instagram", "meta_ads"]
+    db.execute(delete(SocialAccount).where(SocialAccount.company_id == user.company_id, SocialAccount.platform.in_(targets)))
+    saved = [
+        SocialAccount(company_id=user.company_id, provider="mock", platform=pl,
+                      external_id=f"mock-{pl}", name=f"حساب {PLATFORM_NAMES[pl]} تجريبي")
+        for pl in targets
+    ]
+    db.add_all(saved)
+    db.commit()
+    return [account_out(a) for a in saved]
 
 
 @router.get("/meta/login-url")
@@ -108,8 +233,8 @@ def meta_callback(code: str = "", state: str = "", error: str = "", db: Session 
         token = meta.exchange_code(code)
         assets = meta.list_assets(token)
     except meta.MetaError as exc:
-        return RedirectResponse(f"{front}/settings?meta=error&reason={str(exc)[:120]}")
-    save_meta_assets(db, company_id, token, assets)
+        return RedirectResponse(f"{front}/settings?meta=error&reason={quote(str(exc)[:140])}")
+    save_meta_assets(db, company_id, token, assets, replace_ads=True)
     return RedirectResponse(f"{front}/settings?meta=connected")
 
 
@@ -126,5 +251,5 @@ def meta_token(body: TokenIn, user: User = Depends(current_user), db: Session = 
         raise HTTPException(400, f"Meta رفضت التوكن: {exc}")
     if not assets["pages"]:
         raise HTTPException(400, "التوكن مش شايف أي صفحة. اتأكد من صلاحية pages_show_list وإنك أدمن على الصفحة")
-    saved = save_meta_assets(db, user.company_id, long_token, assets)
+    saved = save_meta_assets(db, user.company_id, long_token, assets, replace_ads=bool(assets.get("ad_accounts")))
     return [account_out(a) for a in saved]

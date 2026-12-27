@@ -1,24 +1,80 @@
-// Plans shown on the landing page. Proposed prices (docs/research.md §6) until the founders approve them.
-export type Market = "EG" | "SA";
-export type Plan = { id: string; name: string; price: Record<Market, number>; blurb: string; features: string[]; featured?: boolean };
+// Plans aligned with the Seet product brief (Egypt, Saudi Arabia, UAE).
+export type Market = "EG" | "SA" | "AE";
+export type Plan = {
+  id: string;
+  name: string;
+  audience: string;
+  price: Record<Market, number>;
+  blurb: string;
+  features: string[];
+  featured?: boolean;
+  extraNote?: Record<Market, string>;
+};
 
-export const CURRENCY: Record<Market, string> = { EG: "جنيه", SA: "ريال" };
+export const CURRENCY: Record<Market, string> = { EG: "جنيه", SA: "ريال", AE: "درهم" };
 
 export const PLANS: Plan[] = [
   {
-    id: "free", name: "جرّب مجاناً", price: { EG: 0, SA: 0 }, blurb: "شوف النتيجة على مشروعك قبل ما تدفع",
-    features: ["دراسة المشروع واستراتيجية 90 يوم", "هوية البراند كاملة", "5 بوستات بتصميم جاهز", "ريل واحد بصوت وموسيقى", "من غير بطاقة دفع"],
+    id: "free",
+    name: "جرّب مجاناً",
+    audience: "اكتشف النتيجة قبل ما تدفع",
+    price: { EG: 0, SA: 0, AE: 0 },
+    blurb: "اختبر الـ 10 وكلاء على مشروعك الحقيقي من غير بطاقة دفع",
+    features: [
+      "دراسة المشروع (27 سؤال) + استراتيجية 90 يوم",
+      "هوية البراند كاملة مع 3 شعارات PNG",
+      "5 بوستات بتصميم عربي سليم",
+      "ريل واحد بصوت مصري أو سعودي",
+      "من غير بطاقة دفع",
+    ],
   },
   {
-    id: "start", name: "بداية", price: { EG: 499, SA: 99 }, blurb: "لمشروع واحد بيبدأ يبني حضوره",
-    features: ["براند واحد", "30 بوست في الشهر", "4 ريلز بصوت سعودي أو مصري", "جدولة ونشر على فيسبوك وانستجرام", "الـ Agent بأوامر عربي"],
+    id: "start",
+    name: "البداية",
+    audience: "شركة ناشئة أو مشروع صغير · براند واحد",
+    price: { EG: 600, SA: 99, AE: 99 },
+    blurb: "تسويق بمستوى وكالة بأقل من نص سعر فريلانسر",
+    features: [
+      "براند واحد متكامل",
+      "استراتيجية 90 يوم + تحميل PDF",
+      "خطة محتوى شهرية + 6 قوالب تصميم",
+      "ريلز بصوت مصري أو سعودي + شاشة تلقين",
+      "حارس الجودة + جدولة ونشر على Meta",
+      "المنسّق بأوامر بالعربي + تقرير شهري",
+    ],
   },
   {
-    id: "grow", name: "نمو", price: { EG: 1299, SA: 249 }, blurb: "الأنسب لمعظم البيزنس", featured: true,
-    features: ["كل اللي في بداية", "60 بوست في الشهر", "12 ريل", "خطط إعلانات وحملات Meta (بموافقتك)", "تقرير أسبوعي بالأرقام الحقيقية"],
+    id: "pro",
+    name: "المحترف",
+    audience: "فريلانسر أو وكالة صغيرة · حتى 5 براندات",
+    price: { EG: 1500, SA: 249, AE: 249 },
+    blurb: "خد عملاء أكتر بنفس وقتك مع رادار التريند والتقارير",
+    featured: true,
+    features: [
+      "كل مميزات خطة البداية لـ 5 براندات",
+      "رادار التريند مرتين يومياً مع تحويل فوري لبوست",
+      "حارس الجودة لمراجعة اللهجة والادعاءات والحقوق",
+      "تقرير شهري بالأرقام يحدّث الاستراتيجية تلقائياً",
+      "خطط إعلانات وحملات Meta موقوفة (PAUSED)",
+      "تتبع تكلفة الـ AI لكل عميل بهامش ربح واضح",
+    ],
+    extraNote: {
+      EG: "براند زيادة بـ 250 جنيه / شهر · خصم 15% للدفع كل 3 شهور",
+      SA: "براند زيادة بـ 49 ريال / شهر · خصم 15% للدفع كل 3 شهور",
+      AE: "براند زيادة بـ 49 درهم / شهر · خصم 15% للدفع كل 3 شهور",
+    },
   },
   {
-    id: "agency", name: "وكالة", price: { EG: 3499, SA: 699 }, blurb: "لو بتدير أكتر من عميل",
-    features: ["5 براندات", "40 ريل في الشهر", "3 حسابات إعلانات", "3 أعضاء فريق", "لينكات موافقة لعملائك", "دعم على واتساب"],
+    id: "b2b",
+    name: "شركاء B2B2C",
+    audience: "حاضنات أعمال · بنوك · وكالات كبيرة · جامعات",
+    price: { EG: 3500, SA: 699, AE: 699 },
+    blurb: "باقات مقاعد أو Co-branded / White-label لدفعات رواد الأعمال",
+    features: [
+      "مساحات عمل متعددة وباقات Cohort مخصصة",
+      "خيار White-label أو Co-branded بشعار شريكك",
+      "لوحة متابعة مركزية للتكلفة والأداء لكل البراندات",
+      "ربط وتكاملات مخصصة + دعم مباشر على واتساب",
+    ],
   },
 ];

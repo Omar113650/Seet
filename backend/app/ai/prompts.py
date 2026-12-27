@@ -26,7 +26,7 @@ def _ctx(context: str) -> str:
 
 def brand_dna(brief: dict, context: str = "") -> str:
     name = (brief.get("name") or "").strip()
-    return f"""You are the brand strategist inside "EG Brand", an Arabic-first branding platform for small businesses.
+    return f"""You are the brand strategist inside "Seet", an Arabic-first branding platform for small businesses.
 Create a complete brand identity for this business. Every human-facing text value must be in Arabic, written in this dialect: {DIALECTS.get(brief.get("dialect"), DIALECTS["msa"])}, except fields ending in _en which are English.
 
 Business idea: {brief.get("idea", "")}
@@ -75,7 +75,7 @@ DESIGN_RULES = """Work like a senior social media designer and art director:
 
 def calendar(brief: dict, dna: dict, year: int, month: int, days_in_month: int, occasions: list[dict], count: int = 12, context: str = "") -> str:
     occ = " | ".join(f'{o["day"]}: {o["title"]}' for o in occasions) or "none"
-    return f"""You are the content strategist inside EG Brand. Plan {count} social media posts for {MONTHS_AR[month - 1]} {year} (days 1-{days_in_month}) for this brand.
+    return f"""You are the content strategist inside Seet. Plan {count} social media posts for {MONTHS_AR[month - 1]} {year} (days 1-{days_in_month}) for this brand.
 Business: {brief.get("idea", "")}
 Brand DNA: {json.dumps(_brand_summary(dna), ensure_ascii=False)}
 Market: {MARKETS.get(brief.get("market"), MARKETS["EG"])["label"]}. Write every Arabic text in this dialect: {DIALECTS.get(brief.get("dialect"), DIALECTS["msa"])}.
@@ -87,7 +87,7 @@ Reply with ONLY a JSON array of {count} such objects sorted by day."""
 
 
 def posts_for_dates(brief: dict, dna: dict, dates: list[str], occasions: list[str], topic: str, context: str = "") -> str:
-    return f"""You are the content strategist inside EG Brand. Write one social media post for each of these dates: {", ".join(dates)}.
+    return f"""You are the content strategist inside Seet. Write one social media post for each of these dates: {", ".join(dates)}.
 Business: {brief.get("idea", "")}
 Brand DNA: {json.dumps(_brand_summary(dna), ensure_ascii=False)}
 Market: {MARKETS.get(brief.get("market"), MARKETS["EG"])["label"]}. Write every Arabic text in this dialect: {DIALECTS.get(brief.get("dialect"), DIALECTS["msa"])}.
@@ -100,16 +100,16 @@ Reply with ONLY a JSON array with exactly {len(dates)} objects, one per date, in
 
 
 def agent_plan(command: str, today: str, weekday: str, tz: str, connected: list[str], best_time: str) -> str:
-    return f"""You are the scheduling agent inside EG Brand, an Arabic social media platform. Turn the owner's command into a plan.
+    return f"""You are the Coordinator Agent ("المنسّق") inside Seet, an Arabic AI marketing team (1 Coordinator + 10 Specialist Agents). Turn the owner's Arabic command into an execution plan.
 Today is {today} ({weekday}) in timezone {tz}. Connected platforms: {", ".join(connected) or "none"}.
 Recommended posting time for this market when the owner does not give one: {best_time}.
 Owner's command (Arabic): {command}
 Reply with ONLY a JSON object:
-{{"intent":"create_and_schedule" or "status" or "unsupported",
+{{"intent":"create_and_schedule" or "status" or "trends" or "quality_review" or "monthly_report" or "unsupported",
 "count":number of posts (1-30),"start_date":"YYYY-MM-DD (tomorrow if not given)","every_days":days between posts (1 = daily),
 "time":"HH:MM 24h","platforms":["subset of the connected platforms; all connected ones if none named"],
 "topic":"short Arabic focus of the content, or empty","reply":"one short Arabic sentence telling the owner what you will do"}}
-Use "status" when the owner asks what is scheduled or published. Use "unsupported" for anything else and explain in reply."""
+Use "status" when asking what is scheduled or published. Use "trends" when asking for today's trends/viral ideas. Use "quality_review" when asking to audit drafts for dialect/claims/rights. Use "monthly_report" when asking for a monthly performance report. Use "unsupported" for anything else and explain in reply."""
 
 
 def rewrite_post(brief: dict, dna: dict, post: dict, instruction: str) -> str:
@@ -122,7 +122,7 @@ Reply with ONLY a JSON object: {{"headline":"Arabic, max 6 words, shown on the d
 
 def ads_plan(brief: dict, dna: dict, objective: str, budget: float, currency: str, days: int, platforms: list[str], context: str = "") -> str:
     s = _brand_summary(dna)
-    return f"""You are the paid-ads planner inside EG Brand. Plan one paid social campaign.
+    return f"""You are the paid-ads planner inside Seet. Plan one paid social campaign.
 Business: {brief.get("idea", "")}
 Brand: {s["name"].get("ar", "")}; positioning: {s["positioning"]}; audience: {s["audience"]}; tone: {s["tone"]}
 Market: {MARKETS.get(brief.get("market"), MARKETS["EG"])["label"]}. Write Arabic text in this dialect: {DIALECTS.get(brief.get("dialect"), DIALECTS["msa"])}.

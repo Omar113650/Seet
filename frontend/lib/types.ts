@@ -1,8 +1,10 @@
+export type MarketCode = "EG" | "SA" | "AE";
+
 export type Brief = {
   vertical?: string;
   idea: string;
   name: string;
-  market: "EG" | "SA";
+  market: MarketCode;
   dialect: "egyptian" | "saudi" | "msa";
   styles: string[];
   colors: string[];
@@ -54,6 +56,7 @@ export type Strategy = {
   quick_wins: string[]; kpis: Kpi[];
   risks: { risk: string; mitigation: string }[];
   competitors: { name: string; their_strength: string; our_angle: string }[];
+  last_report_update?: { month: string; note: string; applied_at: string };
 };
 
 export type Layout = "photo_overlay" | "photo_split" | "bold" | "offer" | "minimal" | "quote";
@@ -68,6 +71,22 @@ export type PostDesign = {
   plan?: { local_at: string; platforms: string[] };
   reel?: Reel;
   studio?: "montage" | "photo" | "talk";
+  trend_id?: string;
+};
+
+export type QualityCheckItem = { ok: boolean; note: string };
+export type QualityReview = {
+  score: number;
+  verdict: "pass" | "warn" | "fail";
+  checks: {
+    dialect: QualityCheckItem;
+    claims: QualityCheckItem;
+    rights: QualityCheckItem;
+  };
+  fixes: string[];
+  suggested_headline?: string;
+  suggested_caption?: string;
+  checked_at: string;
 };
 
 export type ReelScene = {
@@ -102,6 +121,7 @@ export type Post = {
   template: number;
   design: PostDesign;
   bg_url: string | null;
+  quality_review?: QualityReview | null;
   metrics: Record<string, Record<string, number>>;
   metrics_at: string | null;
   approved: boolean;
@@ -112,6 +132,53 @@ export type Post = {
   platforms: string[];
   publish_results: Record<string, { ok: boolean; id?: string; error?: string }>;
   error: string;
+};
+
+export type Trend = {
+  id: string;
+  brand_id: string;
+  market: string;
+  title: string;
+  summary: string;
+  angle: string;
+  hook: string;
+  caption: string;
+  hashtags: string[];
+  format: "post" | "reel" | "story";
+  category: string;
+  relevance: number;
+  expires_at: string;
+  status: "active" | "used" | "dismissed";
+  post_id: string | null;
+  created_at: string;
+};
+
+export type MonthlyReport = {
+  id: string;
+  brand_id: string;
+  month: string;
+  summary: string;
+  stats: {
+    month?: string;
+    total_posts: number;
+    approved: number;
+    scheduled: number;
+    published: number;
+    failed: number;
+    quality_checked?: number;
+    by_format?: Record<string, number>;
+    by_pillar?: Record<string, number>;
+    engagement?: { likes: number; comments: number; shares: number; reach: number };
+    ad_campaigns?: number;
+    ad_budget_planned?: number;
+  };
+  kpi_progress: { name: string; target: string; actual: string; status: string }[];
+  wins: string[];
+  gaps: string[];
+  recommendations: string[];
+  strategy_updates: { summary_note?: string; new_quick_wins?: string[] };
+  applied_to_strategy: boolean;
+  created_at: string;
 };
 
 export type Job = { id: string; kind: string; status: "queued" | "running" | "done" | "failed"; result: any; error: string };

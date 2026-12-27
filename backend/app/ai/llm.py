@@ -1,7 +1,7 @@
 """LLM gateway: one entry point for every AI call.
 
 - Routes by tier ("fast" or "quality") through a fallback chain of models (LiteLLM model names).
-- Parses JSON tolerantly.
+- Parses JSON tolerantly (strips think tags, fences, trailing commas, smart quotes).
 - Records tokens and cost for every call against the company (UsageEvent).
 - Enforces a monthly AI budget per company.
 - In mock mode (no API keys) returns deterministic sample data so the whole product runs locally.
@@ -34,27 +34,55 @@ def estimate_tokens(text: str) -> int:
     return max(1, len(text) // 3)  # Arabic-heavy text: roughly 3 characters per token
 
 
+def _repair_json_text(raw: str) -> str:
+    """Fixes common minor LLM JSON formatting slips without altering content semantics."""
+    s = raw.strip()
+    # Replace curly double quotes only outside escaped sequences when standard parse fails
+    s = s.replace("\u201c", '"').replace("\u201d", '"')
+    # Strip trailing commas before } or ]
+    s = re.sub(r",\s*([}\]])", r"\1", s)
+    # Strip single-line JS comments occasionally emitted by smaller models
+    s = re.sub(r"(?m)^\s*//.*$", "", s)
+    return s.strip()
+
+
+def _try_loads(text: str):
+    try:
+        return True, json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        try:
+            return True, json.loads(_repair_json_text(text))
+        except (json.JSONDecodeError, TypeError):
+            return False, None
+
+
 def parse_json(text: str):
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        pass
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.S)
-    if fence:
-        try:
-            return json.loads(fence.group(1))
-        except json.JSONDecodeError:
-            pass
+    if not text:
+        raise AIError("invalid_json", "رد الـ AI رجع فاضي")
+    ok, data = _try_loads(text)
+    if ok:
+        return data
+    for fence in re.finditer(r"```(?:json|JSON)?\s*(.*?)```", text, flags=re.S):
+        ok, data = _try_loads(fence.group(1))
+        if ok:
+            return data
     starts = [i for i in (text.find("{"), text.find("[")) if i >= 0]
     if starts:
         start = min(starts)
+        opener = text[start]
+        closer = "}" if opener == "{" else "]"
+        end = text.rfind(closer)
+        if end > start:
+            ok, data = _try_loads(text[start : end + 1])
+            if ok:
+                return data
+        # Fallback: widest brace/bracket span
         end = max(text.rfind("}"), text.rfind("]"))
         if end > start:
-            try:
-                return json.loads(text[start : end + 1])
-            except json.JSONDecodeError:
-                pass
+            ok, data = _try_loads(text[start : end + 1])
+            if ok:
+                return data
     raise AIError("invalid_json", "رد الـ AI مكانش JSON صالح")
 
 
@@ -109,12 +137,20 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
     import litellm
 
     last_error: AIError | None = None
-    for model in s.model_list(tier):
+    models = s.model_list(tier)
+    for idx, model in enumerate(models):
+        # On retry after invalid JSON, reinforce JSON-only output
+        msg_content = prompt if idx == 0 else (
+            prompt + "\n\nCRITICAL: Return ONLY raw valid JSON matching the exact schema. No markdown fences, no commentary."
+        )
         started = time.monotonic()
         try:
             response = litellm.completion(
                 model=model,
-                messages=[{"role": "user", "content": prompt}],
+                messages=[
+                    {"role": "system", "content": "You are a structured JSON API for Seet, an Arabic AI marketing platform. Output ONLY valid JSON."},
+                    {"role": "user", "content": msg_content},
+                ],
                 max_tokens=max_tokens,
                 timeout=s.llm_timeout_seconds,
             )
@@ -126,7 +162,7 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
             continue
         text = response.choices[0].message.content or ""
         usage = getattr(response, "usage", None)
-        in_tok = getattr(usage, "prompt_tokens", None) or estimate_tokens(prompt)
+        in_tok = getattr(usage, "prompt_tokens", None) or estimate_tokens(msg_content)
         out_tok = getattr(usage, "completion_tokens", None) or estimate_tokens(text)
         ms = int((time.monotonic() - started) * 1000)
         cost = _cost(model, response, in_tok, out_tok)

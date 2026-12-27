@@ -17,6 +17,44 @@ from .occasions import occasions_for
 from .website import WebsiteError, fetch_text
 
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+PLATFORM_LABELS_AR = {
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "tiktok": "TikTok",
+    "snapchat": "Snapchat",
+    "x": "X",
+}
+
+
+def _norm_hex(value: object) -> str | None:
+    s = str(value or "").strip()
+    if re.match(r"^[0-9a-fA-F]{6}$", s):
+        s = "#" + s
+    if re.match(r"^#[0-9a-fA-F]{3}$", s):
+        s = "#" + "".join(ch * 2 for ch in s[1:])
+    return s.upper() if HEX.match(s) else None
+
+
+def _exact_pct(rows: list[dict], key: str) -> list[dict]:
+    """Scales shares/percentages so they ALWAYS sum to exactly 100 (largest-remainder rounding)."""
+    if not rows:
+        return rows
+    vals = [max(0.0, float(r.get(key) or 0.0)) for r in rows]
+    total = sum(vals)
+    if total <= 0:
+        base, rem = divmod(100, len(rows))
+        for i, r in enumerate(rows):
+            r[key] = base + (1 if i < rem else 0)
+        return rows
+    scaled = [v / total * 100.0 for v in vals]
+    floors = [int(x) for x in scaled]
+    rem = 100 - sum(floors)
+    order = sorted(range(len(scaled)), key=lambda i: scaled[i] - floors[i], reverse=True)
+    for i in order[:max(0, rem)]:
+        floors[i] += 1
+    for i, r in enumerate(rows):
+        r[key] = floors[i]
+    return rows
 
 
 def _list(value, n: int) -> list:
@@ -26,29 +64,50 @@ def _list(value, n: int) -> list:
 def normalize_dna(d: dict, preferred_name: str = "") -> dict:
     if not isinstance(d, dict):
         raise AIError("invalid_json", "شكل هوية البراند مش صحيح")
-    names = [{"ar": str(n.get("ar", "")).strip(), "en": str(n.get("en", "")).strip(), "meaning": str(n.get("meaning", ""))}
-             for n in _list(d.get("names"), 3) if isinstance(n, dict) and n.get("ar")]
+    names = [
+        {"ar": str(n.get("ar", "")).strip(), "en": str(n.get("en", "")).strip() or "Brand", "meaning": str(n.get("meaning", "")).strip()}
+        for n in _list(d.get("names"), 3) if isinstance(n, dict) and str(n.get("ar") or "").strip()
+    ]
     if preferred_name and (not names or names[0]["ar"] != preferred_name):
-        names = [{"ar": preferred_name, "en": "", "meaning": ""}] + [n for n in names if n["ar"] != preferred_name][:2]
-    palette = [{"role": str(p.get("role", "")), "name": str(p.get("name", "")), "hex": p["hex"]}
-               for p in _list(d.get("palette"), 6) if isinstance(p, dict) and HEX.match(str(p.get("hex", "")))]
+        names = [{"ar": preferred_name, "en": (names[0]["en"] if names else "Brand"), "meaning": "الاسم الذي اخترته لمشروعك"}] + [
+            n for n in names if n["ar"] != preferred_name
+        ][:2]
+    palette = []
+    seen_roles = set()
+    for p in _list(d.get("palette"), 6):
+        if not isinstance(p, dict):
+            continue
+        hx = _norm_hex(p.get("hex"))
+        role = str(p.get("role", "")).strip().lower()
+        if not hx or role in seen_roles:
+            continue
+        seen_roles.add(role)
+        palette.append({"role": role or "accent", "name": str(p.get("name", "")).strip() or role, "hex": hx})
     defaults = mock.brand_dna({})["palette"]
     have = {p["role"] for p in palette}
     palette += [p for p in defaults if p["role"] not in have and p["role"] in PALETTE_ROLES]
-    pillars = [{"name": str(p.get("name", "")), "share": float(p.get("share") or 0)}
-               for p in _list(d.get("pillars"), 6) if isinstance(p, dict) and p.get("name")]
-    total = sum(p["share"] for p in pillars) or 1
-    for p in pillars:
-        p["share"] = round(p["share"] / total * 100)
+    palette = [p for p in palette if p["role"] in PALETTE_ROLES][:5]
+    pillars = [
+        {"name": str(p.get("name", "")).strip(), "share": float(p.get("share") or 0)}
+        for p in _list(d.get("pillars"), 6) if isinstance(p, dict) and str(p.get("name") or "").strip()
+    ]
+    if not pillars:
+        pillars = list(mock.brand_dna({})["pillars"])
+    pillars = _exact_pct(pillars, "share")
     return {
-        "names": names or [{"ar": "براند", "en": "Brand", "meaning": ""}], "chosen": 0,
-        "tagline_ar": str(d.get("tagline_ar", "")), "tagline_en": str(d.get("tagline_en", "")),
-        "positioning": str(d.get("positioning", "")), "audience": str(d.get("audience", "")),
-        "personality": [str(x) for x in _list(d.get("personality"), 6)], "tone": str(d.get("tone", "")),
-        "voice_do": [str(x) for x in _list(d.get("voice_do"), 5)], "voice_dont": [str(x) for x in _list(d.get("voice_dont"), 5)],
+        "names": names or [{"ar": "صيت", "en": "Seet", "meaning": "اسم قصير وسهل يتقال ويتفتكر"}],
+        "chosen": 0,
+        "tagline_ar": str(d.get("tagline_ar", "")).strip(),
+        "tagline_en": str(d.get("tagline_en", "")).strip(),
+        "positioning": str(d.get("positioning", "")).strip(),
+        "audience": str(d.get("audience", "")).strip(),
+        "personality": _strs(d.get("personality"), 6) or ["واضح", "عملي", "قريب", "موثوق"],
+        "tone": str(d.get("tone", "")).strip() or "ودود ومباشر بلهجة الجمهور",
+        "voice_do": _strs(d.get("voice_do"), 5) or ["استخدم جمل قصيرة وواضحة", "اربط كل بوست بفايدة ملموسة"],
+        "voice_dont": _strs(d.get("voice_dont"), 5) or ["تجنّب الوعود المبالغ فيها", "ما تستخدمش مصطلحات معقدة"],
         "palette": palette,
         "font_ar": d.get("font_ar") if d.get("font_ar") in FONTS_AR else "Cairo",
-        "font_en": d.get("font_en") if d.get("font_en") in FONTS_EN else "DM Sans",
+        "font_en": d.get("font_en") if d.get("font_en") in FONTS_EN else "Montserrat",
         "icon": d.get("icon") if d.get("icon") in ICONS else "spark",
         "pillars": pillars,
         "prompt_version": prompts.PROMPT_VERSION,
@@ -102,11 +161,8 @@ def _dicts(value, n: int, keys: dict) -> list[dict]:
 
 
 def _shares(rows: list[dict], key: str) -> list[dict]:
-    rows = [r for r in rows if r[key] > 0] or rows
-    total = sum(r[key] for r in rows) or len(rows) or 1
-    for r in rows:
-        r[key] = round((r[key] or 1) / total * 100) if total else 0
-    return rows
+    rows = [r for r in rows if float(r.get(key) or 0) > 0] or rows
+    return _exact_pct(rows, key)
 
 
 def normalize_strategy(d: dict) -> dict:
@@ -196,7 +252,7 @@ def generate_strategy(db: Session, brand: Brand) -> dict:
     playbook = verticals.as_text(brief.get("vertical"), brief.get("market", "EG"))
     data = complete_json(db, prompts.strategy(brief, "\n".join(x for x in (disc.as_text(brand.discovery), playbook) if x), currency, today),
                          company_id=brand.company_id, brand_id=brand.id, feature="strategy", tier="quality",
-                         mock=lambda: mock.strategy(), max_tokens=6000)
+                         mock=lambda: mock.strategy(brief, answers), max_tokens=6000)
     st = normalize_strategy(data)
     st["currency"] = currency
     st["created_at"] = today
@@ -262,7 +318,7 @@ def generate_calendar(db: Session, brand: Brand, year: int, month: int, count: i
     occ = occasions_for(year, month, brief.get("market", "EG"))
     data = complete_json(db, prompts.calendar(brief, brand.dna, year, month, days, occ, count, brand_context(brand)),
                          company_id=brand.company_id, brand_id=brand.id, feature="calendar", tier="quality",
-                         mock=lambda: mock.calendar(days, occ, count))
+                         mock=lambda: mock.calendar(days, occ, count, brief.get("dialect", "egyptian"), brand.name, brief.get("market", "EG"), brief.get("vertical", "")))
     items = data if isinstance(data, list) else (data.get("posts") if isinstance(data, dict) else None) or []
     cleaned = [p for p in (_clean_post(x, days) for x in items[: count + 4]) if p]
     if not cleaned:
@@ -284,13 +340,14 @@ def rewrite_post(db: Session, brand: Brand, post: Post, instruction: str) -> Pos
                          company_id=brand.company_id, brand_id=brand.id, feature="regen", tier="fast",
                          mock=lambda: mock.rewrite_post(current), max_tokens=1500)
     if isinstance(data, dict):
-        post.headline = str(data.get("headline") or post.headline)
-        post.caption = str(data.get("caption") or post.caption)
+        post.headline = str(data.get("headline") or post.headline).strip()
+        post.caption = str(data.get("caption") or post.caption).strip()
         if isinstance(data.get("hashtags"), list):
-            post.hashtags = [str(h) for h in data["hashtags"][:6]]
-        post.cta = str(data.get("cta") or post.cta)
+            post.hashtags = [str(h).strip() for h in data["hashtags"][:6] if str(h).strip()]
+        post.cta = str(data.get("cta") or post.cta).strip()
         post.image_url = None  # the design must be re-rendered
         post.approved = False
+        post.quality_review = None  # invalidate previous Quality Guard score after rewrite
     db.commit()
     return post
 
@@ -303,29 +360,35 @@ def plan_ads(db: Session, brand: Brand, objective: str, budget: float, days: int
     currency = MARKETS.get(brief.get("market"), MARKETS["EG"])["currency"]
     data = complete_json(db, prompts.ads_plan(brief, brand.dna, objective, budget, currency, days, platforms, brand_context(brand)),
                          company_id=brand.company_id, brand_id=brand.id, feature="ads", tier="quality",
-                         mock=lambda: mock.ads_plan(platforms), max_tokens=3000)
+                         mock=lambda: mock.ads_plan(platforms, brief.get("market", "EG"), brief.get("idea", ""), brand.name), max_tokens=3000)
     if not isinstance(data, dict):
         raise AIError("invalid_json", "شكل الخطة الإعلانية مش صحيح")
     a = data.get("audience") if isinstance(data.get("audience"), dict) else {}
-    split = [{"platform": str(x.get("platform", "")), "pct": float(x.get("pct") or 0), "why": str(x.get("why", ""))}
-             for x in _list(data.get("split"), 6) if isinstance(x, dict)]
+    split = [{"platform": str(x.get("platform", "")).strip(), "pct": float(x.get("pct") or 0), "why": str(x.get("why", "")).strip()}
+             for x in _list(data.get("split"), 6) if isinstance(x, dict) and str(x.get("platform") or "").strip()]
     split = [x for x in split if x["pct"] > 0]
-    total = sum(x["pct"] for x in split) or 1
+    if not split:
+        split = [{"platform": p, "pct": 100.0 / len(platforms), "why": "مناسبة لجمهور البراند"} for p in platforms]
+    split = _exact_pct(split, "pct")
     for x in split:
-        x["pct"] = round(x["pct"] / total * 100, 1)
-        x["amount"] = round(budget * x["pct"] / 100, 2)
+        x["amount"] = round(budget * x["pct"] / 100.0, 2)
         x["daily"] = round(x["amount"] / max(1, days), 2)
+    ads = [{"platform": str(x.get("platform", "")).strip() or platforms[0],
+            "headline": str(x.get("headline", "")).strip(),
+            "primary_text": str(x.get("primary_text", "")).strip(),
+            "cta": str(x.get("cta", "")).strip() or "تواصل معنا"}
+           for x in _list(data.get("ads"), 3) if isinstance(x, dict) and (x.get("headline") or x.get("primary_text"))]
+    if not ads:
+        ads = [{"platform": platforms[0], "headline": f"جرّب {brand.name} النهارده", "primary_text": brief.get("idea", "")[:140], "cta": "تواصل معنا"}]
     return {
         "objective": objective, "budget": budget, "currency": currency, "days": days, "platforms": platforms,
-        "audience": {"age": str(a.get("age", "")), "gender": str(a.get("gender", "")),
-                     "locations": [str(x) for x in _list(a.get("locations"), 8)],
-                     "interests": [str(x) for x in _list(a.get("interests"), 8)]},
+        "audience": {"age": str(a.get("age", "")).strip() or "20-45", "gender": str(a.get("gender", "")).strip() or "الكل",
+                     "locations": _strs(a.get("locations"), 8) or [MARKETS.get(brief.get("market"), MARKETS["EG"])["label"]],
+                     "interests": _strs(a.get("interests"), 8)},
         "split": split,
-        "ads": [{"platform": str(x.get("platform", "")), "headline": str(x.get("headline", "")),
-                 "primary_text": str(x.get("primary_text", "")), "cta": str(x.get("cta", ""))}
-                for x in _list(data.get("ads"), 3) if isinstance(x, dict)],
-        "kpis": [str(x) for x in _list(data.get("kpis"), 6)],
-        "tips": [str(x) for x in _list(data.get("tips"), 6)],
+        "ads": ads,
+        "kpis": _strs(data.get("kpis"), 6) or ["تكلفة الرسالة", "نسبة النقر (CTR)", "معدل التحويل"],
+        "tips": _strs(data.get("tips"), 6) or ["ابدأ بميزانية اختبار صغيرة", "جدد التصميم كل أسبوعين"],
     }
 
 
@@ -344,11 +407,12 @@ def generate_posts_for_dates(db: Session, brand: Brand, dates: list[date], topic
         occ += [f"{d.isoformat()}: {o['title']}" for o in occasions_for(d.year, d.month, brief.get("market", "EG")) if o["day"] == d.day]
     data = complete_json(db, prompts.posts_for_dates(brief, brand.dna, labels, occ, topic, brand_context(brand)),
                          company_id=brand.company_id, brand_id=brand.id, feature="calendar", tier="quality",
-                         mock=lambda: mock.posts_for_dates(labels))
+                         mock=lambda: mock.posts_for_dates(labels, brief.get("dialect", "egyptian"), brand.name, brief.get("market", "EG"), brief.get("vertical", "")))
     items = data if isinstance(data, list) else (data.get("posts") if isinstance(data, dict) else None) or []
+    by_date = {str(it.get("date")): it for it in items if isinstance(it, dict) and it.get("date")}
     posts = []
     for i, d in enumerate(dates):
-        item = items[i] if i < len(items) and isinstance(items[i], dict) else None
+        item = by_date.get(d.isoformat()) or (items[i] if i < len(items) and isinstance(items[i], dict) else None)
         cleaned = _clean_post(item, 31) if item else None
         if not cleaned:
             continue
@@ -371,7 +435,7 @@ def run_agent(db: Session, brand: Brand, command: str) -> dict:
     tomorrow = (now + timedelta(days=1)).date().isoformat()
     plan = complete_json(db, prompts.agent_plan(command, now.date().isoformat(), timing.WEEKDAYS_AR[now.weekday()], tz, connected, best),
                          company_id=brand.company_id, brand_id=brand.id, feature="agent", tier="fast",
-                         mock=lambda: mock.agent_plan(tomorrow, connected, best), max_tokens=1200)
+                         mock=lambda: mock.agent_plan(command, tomorrow, connected, best), max_tokens=1200)
     if not isinstance(plan, dict):
         raise AIError("invalid_json", "الـ Agent ما فهمش الأمر")
     intent = plan.get("intent")
@@ -382,6 +446,28 @@ def run_agent(db: Session, brand: Brand, command: str) -> dict:
         msg = (f"عندك {counts['scheduled']} بوست مجدول، و{counts['published']} اتنشر، "
                f"و{waiting} مستني اعتمادك، و{counts['failed']} فشل.")
         return {"intent": "status", "message": msg, "counts": counts}
+    if intent == "trends":
+        from . import trends as trends_mod
+
+        items = trends_mod.scan_trends(db, brand)
+        return {"intent": "trends", "trend_ids": [t.id for t in items],
+                "message": f"وكيل التريند رصد {len(items)} تريندات جاهزة لبراندك في تبويب «التريند»."}
+    if intent == "quality_review":
+        from . import quality as quality_mod
+
+        drafts = list(db.scalars(select(Post).where(Post.brand_id == brand.id, Post.status == "draft").order_by(Post.created_at.desc()).limit(5)).all())
+        reviewed = [quality_mod.review_post(db, brand, p) for p in drafts]
+        avg = round(sum(r["score"] for r in reviewed) / len(reviewed)) if reviewed else 0
+        return {"intent": "quality_review", "checked": len(reviewed), "avg_score": avg,
+                "message": (f"حارس الجودة راجع آخر {len(reviewed)} مسودات بمتوسط تقييم {avg}/100. راجع التفاصيل على كل بوست."
+                            if reviewed else "مفيش مسودات حالياً لمراجعتها.")}
+    if intent == "monthly_report":
+        from . import reports as reports_mod
+
+        month_key = f"{now.year:04d}-{now.month:02d}"
+        rep = reports_mod.generate_report(db, brand, month_key)
+        return {"intent": "monthly_report", "report_id": rep.id, "month": month_key,
+                "message": f"وكيل التحليل جهّز تقرير شهر {month_key} في تبويب «التقرير»."}
     if intent != "create_and_schedule":
         return {"intent": "unsupported", "message": str(plan.get("reply") or "الأمر ده لسه مش مدعوم.")}
     try:
@@ -400,7 +486,7 @@ def run_agent(db: Session, brand: Brand, command: str) -> dict:
     wanted = [p for p in (plan.get("platforms") or []) if p in connected] or connected
     dates = [start + timedelta(days=i * every) for i in range(count)]
     posts = generate_posts_for_dates(db, brand, dates, str(plan.get("topic") or ""), t, wanted)
-    where = "، ".join(wanted) if wanted else "لسه مفيش حسابات مربوطة، اربطها عشان النشر يشتغل"
+    where = "، ".join(PLATFORM_LABELS_AR.get(p, p) for p in wanted) if wanted else "لسه مفيش حسابات مربوطة، اربطها من «ربط السوشيال» عشان النشر يشتغل"
     msg = (f"{plan.get('reply') or ''}\nجهزت {len(posts)} بوست من {dates[0].isoformat()} الساعة {t} على: {where}. "
            "راجع التصميمات واعتمدها من صفحة المحتوى، وكل بوست تعتمده هيتجدول لوحده في ميعاده.").strip()
     return {"intent": "create_and_schedule", "message": msg, "post_ids": [p.id for p in posts],

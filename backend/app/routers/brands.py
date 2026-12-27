@@ -12,7 +12,7 @@ from ..ai.services import HEX
 from ..db import get_db
 from ..deps import current_user, get_brand
 from ..jobs import enqueue
-from ..models import Brand, Post, User
+from ..models import AdCampaign, Brand, MonthlyReport, Post, Trend, User
 from ..serializers import brand_out, job_out, post_out
 
 router = APIRouter(prefix="/api", tags=["brands"])
@@ -72,7 +72,7 @@ class AdsPlanIn(BaseModel):
 
 def _clean_brief(body: BriefIn) -> dict:
     if body.market not in MARKETS:
-        raise HTTPException(422, "السوق لازم يكون مصر أو السعودية")
+        raise HTTPException(422, "السوق لازم يكون مصر أو السعودية أو الإمارات")
     if body.dialect not in DIALECTS:
         raise HTTPException(422, "اللهجة مش مدعومة")
     return {"idea": body.idea.strip(), "name": body.name.strip(), "market": body.market, "dialect": body.dialect,
@@ -150,8 +150,9 @@ def patch_dna(brand_id: str, body: DnaPatch, user: User = Depends(current_user),
 @router.delete("/brands/{brand_id}")
 def delete_brand(brand_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     brand = get_brand(brand_id, user, db)
-    for p in db.scalars(select(Post).where(Post.brand_id == brand.id)).all():
-        db.delete(p)
+    for model in (Post, Trend, MonthlyReport, AdCampaign):
+        for row in db.scalars(select(model).where(model.brand_id == brand.id)).all():
+            db.delete(row)
     db.delete(brand)
     db.commit()
     return {"ok": True}

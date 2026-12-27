@@ -16,11 +16,15 @@ type Economics = {
 
 const usd = (n: number) => "$" + (n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(n < 1 ? 3 : 2));
 const num = (n: number) => Math.round(n).toLocaleString("en-US");
+const fmtLocal = (iso: string) => {
+  const s = iso && !/[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? `${iso}Z` : iso;
+  return new Date(s).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
+};
 const ASSUMPTIONS: [string, string][] = [
   ["in_per_m", "سعر 1M توكن داخل ($)"], ["out_per_m", "سعر 1M توكن خارج ($)"], ["image_cost", "تكلفة الصورة ($)"],
   ["images_per_month", "صور مولّدة في الشهر"], ["regens_per_month", "إعادات صياغة في الشهر"], ["ads_plans_per_month", "خطط إعلانية في الشهر"],
-  ["price_egp", "الاشتراك في مصر (جنيه)"], ["price_sar", "الاشتراك في السعودية (ريال)"], ["fee_pct", "رسوم الدفع (٪)"],
-  ["fx_egp", "جنيه لكل دولار"], ["fx_sar", "ريال لكل دولار"],
+  ["price_egp", "الاشتراك في مصر (جنيه)"], ["price_sar", "الاشتراك في السعودية (ريال)"], ["price_aed", "الاشتراك في الإمارات (درهم)"], ["fee_pct", "رسوم الدفع (٪)"],
+  ["fx_egp", "جنيه لكل دولار"], ["fx_sar", "ريال لكل دولار"], ["fx_aed", "درهم لكل دولار"],
 ];
 
 export default function UsagePage() {
@@ -29,8 +33,8 @@ export default function UsagePage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [all, setAll] = useState<Summary[] | null>(null);
   const [inputs, setInputs] = useState<Record<string, number>>({
-    in_per_m: 3, out_per_m: 15, image_cost: 0.04, images_per_month: 0, regens_per_month: 20, ads_plans_per_month: 1,
-    price_egp: 225, price_sar: 74, fee_pct: 3, fx_egp: 48, fx_sar: 3.75,
+    in_per_m: 3, out_per_m: 15, image_cost: 0.003, images_per_month: 12, regens_per_month: 20, ads_plans_per_month: 1,
+    price_egp: 600, price_sar: 99, price_aed: 99, fee_pct: 3, fx_egp: 54, fx_sar: 3.75, fx_aed: 3.67,
   });
   const [econ, setEcon] = useState<Economics | null>(null);
   const [error, setError] = useState("");
@@ -51,7 +55,7 @@ export default function UsagePage() {
       {summary && (
         <section className="panel"><h3>الشهر ده · {summary.company_name}</h3>
           <div className="kpi">
-            <div><span className="small muted">اتصرف على الـ AI</span><b>{usd(summary.spent_usd)}</b><span className="small muted">من ميزانية {usd(summary.budget_usd)}</span></div>
+            <div><span className="small muted">اتصرف على الـ AI</span><b><bdi dir="ltr">{usd(summary.spent_usd)}</bdi></b><span className="small muted">من ميزانية <bdi dir="ltr">{usd(summary.budget_usd)}</bdi></span></div>
             <div><span className="small muted">عدد الطلبات</span><b>{num(summary.calls)}</b></div>
           </div>
           {summary.by_feature.length > 0 && (
@@ -67,12 +71,12 @@ export default function UsagePage() {
       {econ && (
         <section className="panel"><h3>اقتصاديات الاشتراك (لكل شركة)</h3>
           <div className="kpi">
-            <div><span className="small muted">تكلفة الإعداد مرة واحدة</span><b>{usd(econ.setup_cost_usd)}</b><span className="small muted">هوية البراند · الشعار بالكود = $0</span></div>
-            <div><span className="small muted">تكلفة شهرية</span><b>{usd(econ.monthly_cost_usd)}</b><span className="small muted">نصوص {usd(econ.monthly_ai_usd)} + صور {usd(econ.monthly_images_usd)}</span></div>
+            <div><span className="small muted">تكلفة الإعداد مرة واحدة</span><b><bdi dir="ltr">{usd(econ.setup_cost_usd)}</bdi></b><span className="small muted">هوية البراند · الشعار بالكود = <bdi dir="ltr">$0</bdi></span></div>
+            <div><span className="small muted">تكلفة شهرية</span><b><bdi dir="ltr">{usd(econ.monthly_cost_usd)}</bdi></b><span className="small muted">نصوص <bdi dir="ltr">{usd(econ.monthly_ai_usd)}</bdi> + صور <bdi dir="ltr">{usd(econ.monthly_images_usd)}</bdi></span></div>
             {econ.markets.map((m) => (
-              <div key={m.market}><span className="small muted">هامش الربح · {m.market === "EG" ? "مصر" : "السعودية"}</span>
+              <div key={m.market}><span className="small muted">هامش الربح · {m.market === "EG" ? "مصر" : m.market === "SA" ? "السعودية" : "الإمارات"}</span>
                 <b style={{ color: m.gross_margin_pct >= 60 ? "var(--ok)" : m.gross_margin_pct >= 30 ? "var(--warn)" : "var(--bad)" }}>{Math.round(m.gross_margin_pct)}٪</b>
-                <span className="small muted">{m.price} {m.currency} ≈ {usd(m.price_usd)} · ربح {usd(m.gross_profit_usd)}</span></div>
+                <span className="small muted"><bdi dir="ltr">{m.price} {m.currency} ≈ {usd(m.price_usd)}</bdi> · ربح <bdi dir="ltr">{usd(m.gross_profit_usd)}</bdi></span></div>
             ))}
           </div>
           <div className="tbl"><table>
@@ -95,7 +99,7 @@ export default function UsagePage() {
           <div className="tbl"><table>
             <thead><tr><th>الوقت</th><th>العملية</th><th>الموديل</th><th className="num">توكنز</th><th className="num">الوقت</th><th className="num">التكلفة</th></tr></thead>
             <tbody>{events.map((e) => (
-              <tr key={e.id}><td className="small">{new Date(e.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</td>
+              <tr key={e.id}><td className="small">{fmtLocal(e.created_at)}</td>
                 <td>{FEATURE_LABEL[e.feature] || e.feature}{!e.ok && <span className="tag bad" style={{ marginInlineStart: 6 }}>فشل</span>}</td>
                 <td className="small" dir="ltr">{e.model}</td><td className="num">{num(e.input_tokens + e.output_tokens)}</td>
                 <td className="num">{(e.latency_ms / 1000).toFixed(1)}s</td><td className="num">{usd(e.cost_usd)}</td></tr>

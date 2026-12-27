@@ -7,6 +7,7 @@ import { api, ApiError, getToken, setToken } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
+import { ChartIcon, LayersIcon, LinkIcon, LogoutIcon } from "./UiIcons";
 
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx);
@@ -20,53 +21,82 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!getToken()) {
-      router.replace("/login");
+      const next = path && path !== "/login" ? `?next=${encodeURIComponent(path)}` : "";
+      window.location.href = `/login${next}`;
       return;
     }
     api<Me>("/api/auth/me").then(setMe).catch((e: ApiError) => {
       if (e.status === 401) {
         setToken(null);
-        router.replace("/login");
+        const next = path && path !== "/login" ? `?next=${encodeURIComponent(path)}` : "";
+        window.location.href = `/login${next}`;
       } else setError(e.message);
     });
     api("/api/health").then(setHealth).catch(() => {});
-  }, [router]);
+  }, [router, path]);
 
   if (!me) {
     return (
       <div className="wrap" style={{ padding: 24 }}>
         {error
-          ? <div className="empty"><p className="err">{error}</p><button className="btn" type="button" onClick={() => window.location.reload()}>جرّب تاني</button></div>
-          : <div style={{ display: "grid", gap: 16 }} aria-busy="true" aria-label="بنحمّل"><div className="skeleton" style={{ height: 48 }} /><div className="skeleton" style={{ height: 180 }} /><div className="skeleton" style={{ height: 180 }} /></div>}
+          ? <div className="empty"><p className="err">{error}</p><button className="btn primary" type="button" onClick={() => window.location.reload()}>جرّب تاني</button></div>
+          : <div style={{ display: "grid", gap: 16 }} aria-busy="true" aria-label="بنحمّل"><div className="skeleton" style={{ height: 56 }} /><div className="skeleton" style={{ height: 180 }} /><div className="skeleton" style={{ height: 180 }} /></div>}
       </div>
     );
   }
 
   const nav = [
-    ["/brands", "البراندات"],
-    ["/settings", "الحسابات"],
-    ["/usage", "التكلفة"],
+    { href: "/brands", label: "البراندات", icon: <LayersIcon size={15} /> },
+    { href: "/settings", label: "ربط السوشيال", icon: <LinkIcon size={15} /> },
+    { href: "/usage", label: "التكلفة والهامش", icon: <ChartIcon size={15} /> },
   ];
+
   return (
     <MeCtx.Provider value={me}>
-      <div className="wrap">
-        <header className="top">
-          <Link href="/brands" aria-label="EG Brand" style={{ textDecoration: "none" }}><Logo size={30} /></Link>
-          <nav className="nav">
-            {nav.map(([href, label]) => (
-              <Link key={href} href={href} className={path.startsWith(href) ? "on" : ""}>{label}</Link>
+      <header className="top-shell">
+        <div className="wrap top">
+          <Link href="/brands" aria-label="Seet" style={{ textDecoration: "none" }}>
+            <Logo size={32} />
+          </Link>
+
+          <nav className="nav" aria-label="تنقل لوحة التحكم">
+            {nav.map((item) => (
+              <Link key={item.href} href={item.href} className={path.startsWith(item.href) ? "on" : ""}>
+                {item.icon}
+                <span>{item.label}</span>
+              </Link>
             ))}
           </nav>
+
           <div className="spacer" />
-          {health && (
-            <span className={`pill ${health.ai === "live" ? "ok" : "warn"}`} title="لو مكتوب تجريبي، حط مفاتيح الـ AI في ملف .env">
-              <span className="dot" />AI {health.ai === "live" ? "حقيقي" : "تجريبي"} · نشر {health.social === "live" ? "حقيقي" : "تجريبي"}
-            </span>
-          )}
-          <span className="small muted">{me.company.name}</span>
-          <ThemeToggle />
-          <button className="btn sm" type="button" onClick={() => { setToken(null); router.replace("/login"); }}>خروج</button>
-        </header>
+
+          <div className="top-meta">
+            {health && (
+              <Link
+                href="/settings"
+                className={`pill ${health.ai === "live" || health.social === "live" ? "ok" : "warn"}`}
+                style={{ textDecoration: "none", color: "inherit" }}
+                title="اضغط لإدارة ربط السوشيال والإعدادات"
+              >
+                <span className="dot" />
+                <span>AI {health.ai === "live" ? "حقيقي" : "تجريبي"} · نشر {health.social === "live" ? "حقيقي" : "تجريبي"}</span>
+              </Link>
+            )}
+            <span className="top-company">{me.company.name}</span>
+            <ThemeToggle />
+            <button
+              className="brz-login-pill top-logout"
+              type="button"
+              onClick={() => { setToken(null); window.location.href = "/login"; }}
+              aria-label="تسجيل الخروج"
+            >
+              <LogoutIcon size={14} />
+              <span>خروج</span>
+            </button>
+          </div>
+        </div>
+      </header>
+      <div className="wrap">
         <main>{children}</main>
       </div>
     </MeCtx.Provider>

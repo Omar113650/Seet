@@ -12,6 +12,7 @@ PALETTE_ROLES = ["primary", "secondary", "accent", "dark", "light"]
 MARKETS = {
     "SA": {"label": "السعودية", "currency": "SAR"},
     "EG": {"label": "مصر", "currency": "EGP"},
+    "AE": {"label": "الإمارات", "currency": "AED"},
 }
 DIALECTS = {
     "saudi": "سعودي (لهجة بيضاء)",
@@ -27,4 +28,4 @@ MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو",
 LAYOUTS = ["photo_overlay", "photo_split", "bold", "offer", "minimal", "quote"]
 PHOTO_LAYOUTS = {"photo_overlay", "photo_split"}
 TIMEZONES = {"Asia/Riyadh": "توقيت السعودية", "Africa/Cairo": "توقيت مصر", "Asia/Dubai": "توقيت الإمارات"}
-DEFAULT_TZ = {"SA": "Asia/Riyadh", "EG": "Africa/Cairo"}
+DEFAULT_TZ = {"SA": "Asia/Riyadh", "EG": "Africa/Cairo", "AE": "Asia/Dubai"}

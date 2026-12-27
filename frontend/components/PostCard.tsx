@@ -5,12 +5,19 @@ import { api, waitJob } from "@/lib/api";
 import { FORMAT_LABEL, LAYOUTS, MONTHS, PLATFORMS, STATUS_LABEL } from "@/lib/catalog";
 import { canvasBlob, downloadCanvas, drawPost, nameOf } from "@/lib/render";
 import ReelEditor from "./ReelEditor";
+import { AlertIcon, CheckIcon } from "./UiIcons";
 import type { Dna, Job, Post } from "@/lib/types";
 
 type Draft = { headline: string; caption: string; cta: string; subheadline: string; badge: string };
 const toDraft = (p: Post): Draft => ({
   headline: p.headline, caption: p.caption, cta: p.cta, subheadline: p.design?.subheadline || "", badge: p.design?.badge || "",
 });
+
+const VERDICT_LABEL: Record<string, [string, string]> = {
+  pass: ["جودة ممتازة ✓", "ok"],
+  warn: ["محتاج مراجعة بسيطة", "warn"],
+  fail: ["محتاج تعديل قبل النشر", "bad"],
+};
 
 export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna; onChange: (p: Post) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -30,7 +37,7 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
   useEffect(() => {
     if (ref.current) drawPost(ref.current, dna, view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dna, post, draft.headline, draft.cta, draft.subheadline, draft.badge, preview]); // preview swaps the canvas element
+  }, [dna, post, draft.headline, draft.cta, draft.subheadline, draft.badge, preview]);
 
   async function run<T>(label: string, fn: () => Promise<T>) {
     setBusy(label); setError("");
@@ -78,12 +85,20 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
     setInstr("");
   });
 
+  const checkQuality = () => run("حارس الجودة بيراجع اللهجة والادعاءات والحقوق…", async () => {
+    const t = toDraft(post);
+    if (JSON.stringify(t) !== JSON.stringify(draft)) await api<Post>(`/api/posts/${post.id}`, { method: "PATCH", body: draft });
+    await waitJob(await api<Job>(`/api/posts/${post.id}/quality-check`, { method: "POST" }));
+    await reload();
+  });
+
   async function copyCaption() {
     const text = `${post.caption}\n\n${post.hashtags.join(" ")}`;
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setError("انسخ الكابشن يدوياً"); }
   }
 
   const plan = post.design?.plan;
+  const qr = post.quality_review;
   const n = nameOf(dna);
   return (
     <article className={`card ${post.approved ? "approved" : ""}`}>
@@ -92,8 +107,13 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
         <span className="tag">{FORMAT_LABEL[post.format] || post.format}</span>
         {post.pillar && <span className="tag">{post.pillar}</span>}
         {post.occasion && <span className="tag gold">{post.occasion}</span>}
+        {qr && (
+          <span className={`tag ${VERDICT_LABEL[qr.verdict]?.[1] || "gold"}`}>
+            حارس الجودة {qr.score}/100
+          </span>
+        )}
         {plan && post.status === "draft" && (
-          <span className="tag gold" title="الـ Agent حدد الميعاد. أول ما تعتمد البوست هيتجدول لوحده">
+          <span className="tag gold" title="المنسّق حدد الميعاد. أول ما تعتمد البوست هيتجدول لوحده">
             مخطط {plan.local_at.replace("T", " ")} · {plan.platforms.map((p) => PLATFORMS.find((x) => x.id === p)?.ab || p).join(" ")}
           </span>
         )}
@@ -116,7 +136,44 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
         <button className="btn sm" type="button" onClick={() => setPreview(!preview)}>{preview ? "التصميم بس" : "معاينة كبوست"}</button>
         <button className="btn sm" type="button" onClick={copyCaption}>{copied ? "اتنسخ ✓" : "نسخ الكابشن"}</button>
         <button className="btn sm" type="button" onClick={() => ref.current && downloadCanvas(ref.current, `post-${post.day}.png`)}>PNG</button>
+        {!locked && (
+          <button className="btn sm outline-brand" type="button" disabled={!!busy} onClick={checkQuality}>
+            {qr ? "أعد فحص الجودة" : "حارس الجودة"}
+          </button>
+        )}
       </div>
+
+      {qr && (
+        <div className={`qbox ${qr.verdict}`}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <b className="small">حارس الجودة · {qr.score}/100</b>
+            <span className={`tag ${VERDICT_LABEL[qr.verdict]?.[1] || ""}`}>{VERDICT_LABEL[qr.verdict]?.[0] || qr.verdict}</span>
+          </div>
+          <div className="qchecks">
+            <div><span style={{ color: qr.checks.dialect.ok ? "var(--ok-text)" : "var(--warn-text)" }}>{qr.checks.dialect.ok ? <CheckIcon size={14} /> : <AlertIcon size={14} />}</span><span><b>اللهجة:</b> {qr.checks.dialect.note}</span></div>
+            <div><span style={{ color: qr.checks.claims.ok ? "var(--ok-text)" : "var(--warn-text)" }}>{qr.checks.claims.ok ? <CheckIcon size={14} /> : <AlertIcon size={14} />}</span><span><b>الادعاءات:</b> {qr.checks.claims.note}</span></div>
+            <div><span style={{ color: qr.checks.rights.ok ? "var(--ok-text)" : "var(--warn-text)" }}>{qr.checks.rights.ok ? <CheckIcon size={14} /> : <AlertIcon size={14} />}</span><span><b>الحقوق:</b> {qr.checks.rights.note}</span></div>
+          </div>
+          {qr.fixes.length > 0 && (
+            <ul className="clean small muted">
+              {qr.fixes.map((f) => <li key={f}>{f}</li>)}
+            </ul>
+          )}
+          {(qr.suggested_headline || qr.suggested_caption) && !locked && (
+            <button
+              className="btn sm"
+              type="button"
+              disabled={!!busy}
+              onClick={() => patch({
+                ...(qr.suggested_headline ? { headline: qr.suggested_headline } : {}),
+                ...(qr.suggested_caption ? { caption: qr.suggested_caption } : {}),
+              })}
+            >
+              طبّق تعديل حارس الجودة
+            </button>
+          )}
+        </div>
+      )}
 
       {!locked && (
         <>

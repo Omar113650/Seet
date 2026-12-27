@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-change-me"
     jwt_expire_minutes: int = 60 * 24 * 7
     token_encryption_key: str = ""  # Fernet key for social tokens; derived from jwt_secret when empty (dev only)
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
     public_base_url: str = "http://localhost:8000"  # where uploaded images are served from
     frontend_url: str = "http://localhost:3000"
     admin_emails: str = ""  # comma-separated; these users see cost across all companies

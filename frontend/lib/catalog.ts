@@ -1,6 +1,6 @@
 // Must match backend/app/ai/catalog.py
-export const FONTS_AR = ["Reem Kufi", "Cairo", "Tajawal", "El Messiri", "Lalezar", "Amiri", "Changa", "Almarai", "Aref Ruqaa", "Rakkas"];
-export const FONTS_EN = ["DM Sans", "Playfair Display", "Montserrat", "Cormorant Garamond"];
+export const FONTS_AR = ["Changa", "Reem Kufi", "Cairo", "Tajawal", "El Messiri", "Lalezar", "Amiri", "Almarai", "Aref Ruqaa", "Rakkas"];
+export const FONTS_EN = ["Montserrat", "DM Sans", "Playfair Display", "Cormorant Garamond"];
 
 export const ICONS: Record<string, string> = {
   cup: "M22 38h46v16c0 15-10 26-23 26S22 69 22 54z M68 44h5a9 9 0 0 1 0 18h-6 M36 16c-5 5 5 9 0 15 M50 16c-5 5 5 9 0 15",
@@ -26,33 +26,39 @@ export const ICON_LABELS: Record<string, string> = {
 
 export const STYLES = ["عصري", "فاخر", "شبابي", "بسيط", "تراثي", "تقني"];
 export const PREF_COLORS: [string, string][] = [
-  ["ذهبي", "#D4A23C"], ["كحلي", "#1F3A5F"], ["أخضر", "#2E7D4F"], ["أحمر", "#C0392B"], ["بنفسجي", "#6C4AB6"],
-  ["تيل", "#14808A"], ["أسود", "#1A1A1A"], ["برتقالي", "#E07B24"], ["وردي", "#D86A8A"], ["بيج", "#D9C3A0"],
+  ["بنفسجي مشرق", "#C109D9"], ["ليلاك", "#BC6ECC"], ["ذهبي", "#D4A23C"], ["كحلي", "#1F3A5F"], ["أخضر", "#2E7D4F"],
+  ["أحمر", "#C0392B"], ["تيل", "#14808A"], ["أسود", "#070707"], ["برتقالي", "#E07B24"], ["بيج", "#D9C3A0"],
 ];
-export const MARKETS = { EG: { label: "مصر", cur: "EGP" }, SA: { label: "السعودية", cur: "SAR" } } as const;
+export const MARKETS = {
+  EG: { label: "مصر", cur: "EGP" },
+  SA: { label: "السعودية", cur: "SAR" },
+  AE: { label: "الإمارات", cur: "AED" },
+} as const;
 export const DIALECTS = { egyptian: "مصري", saudi: "سعودي (لهجة بيضاء)", msa: "فصحى مبسطة" } as const;
 export const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 export const WEEKDAYS = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 export const FORMAT_LABEL: Record<string, string> = { post: "بوست", reel: "ريلز", story: "ستوري" };
 export const PLATFORMS = [
-  { id: "instagram", label: "Instagram", color: "#C13584", ab: "IG" },
+  { id: "instagram", label: "Instagram", color: "#C109D9", ab: "IG" },
   { id: "facebook", label: "Facebook", color: "#1877F2", ab: "FB" },
-  { id: "tiktok", label: "TikTok", color: "#111111", ab: "TT" },
+  { id: "tiktok", label: "TikTok", color: "#211A24", ab: "TT" },
   { id: "snapchat", label: "Snapchat", color: "#B59A00", ab: "SC" },
   { id: "x", label: "X", color: "#333333", ab: "X" },
 ];
 export const AD_OBJECTIVES = ["وعي بالبراند", "زيارات للمتجر أو الموقع", "رسائل واتساب", "مبيعات"];
 export const AD_PLATFORMS = ["Instagram + Facebook", "TikTok", "Snapchat", "Google"];
 export const FEATURE_LABEL: Record<string, string> = {
-  dna: "هوية البراند", calendar: "خطة المحتوى", regen: "إعادة صياغة بوست", ads: "خطة إعلانية", agent: "أوامر الـ Agent", image: "صورة بالـ AI",
-  discovery: "أسئلة الدراسة", strategy: "الاستراتيجية", reel: "سكريبت ريل", voice: "صوت الريلز (حروف)",
+  dna: "هوية البراند", calendar: "خطة المحتوى", regen: "إعادة صياغة بوست", ads: "خطة إعلانية",
+  agent: "المنسّق (أوامر)", image: "صورة بالـ AI", discovery: "أسئلة الدراسة", strategy: "الاستراتيجية",
+  reel: "سكريبت ريل", talk: "سكريبت التلقين", voice: "صوت الريلز (حروف)", stock_video: "لقطات فيديو",
+  trends: "رادار التريند", quality: "حارس الجودة", report: "التقرير الشهري",
 };
 export const LAYOUTS: Record<string, string> = {
   photo_overlay: "صورة كاملة", photo_split: "صورة + لون", bold: "عنوان جريء", offer: "عرض وخصم", minimal: "هادي وفخم", quote: "رأي عميل",
 };
 export const PHOTO_LAYOUTS = ["photo_overlay", "photo_split"];
-export const TIMEZONES: Record<string, string> = { "Asia/Riyadh": "توقيت السعودية", "Africa/Cairo": "توقيت مصر", "Asia/Dubai": "توقيت الإمارات" };
-export const DEFAULT_TZ: Record<string, string> = { SA: "Asia/Riyadh", EG: "Africa/Cairo" };
+export const TIMEZONES: Record<string, string> = { "Africa/Cairo": "توقيت مصر", "Asia/Riyadh": "توقيت السعودية", "Asia/Dubai": "توقيت الإمارات" };
+export const DEFAULT_TZ: Record<string, string> = { EG: "Africa/Cairo", SA: "Asia/Riyadh", AE: "Asia/Dubai" };
 export const STATUS_LABEL: Record<string, string> = { draft: "مش مجدول", scheduled: "مجدول", publishing: "بيتنشر", published: "اتنشر", failed: "فشل" };
 
 export const VERTICAL_SECTOR: Record<string, string> = {

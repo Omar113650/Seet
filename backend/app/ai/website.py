@@ -47,7 +47,7 @@ def fetch_text(url: str) -> str:
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise WebsiteError("الرابط مش صحيح")
     try:
-        with httpx.Client(timeout=15, follow_redirects=False, headers={"User-Agent": "EGBrandBot/1.0"}) as c:
+        with httpx.Client(timeout=15, follow_redirects=False, headers={"User-Agent": "SeetBot/1.0"}) as c:
             for _ in range(4):  # follow redirects manually so every hop is checked
                 host = urlparse(url).hostname or ""
                 if not _public_host(host):

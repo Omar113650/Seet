@@ -1,3 +1,5 @@
+import hashlib
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -46,21 +48,34 @@ def _campaign(cid: str, user: User, db: Session) -> AdCampaign:
     return c
 
 
+@router.delete("/campaigns/{campaign_id}")
+def delete_campaign(campaign_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _campaign(campaign_id, user, db)
+    db.delete(c)
+    db.commit()
+    return {"ok": True}
+
+
 @router.post("/campaigns/{campaign_id}/launch")
 def launch(campaign_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Creates the campaign in Meta Ads Manager as PAUSED (no spend). Without a Meta ad account it is marked ready."""
+    """Creates the campaign in Meta Ads Manager as PAUSED (no spend). Supports both live Meta and demo Meta Ads accounts."""
     c = _campaign(campaign_id, user, db)
     if c.status == "created_paused":
         raise HTTPException(409, "الحملة اتعملت قبل كده")
     acct = db.scalar(select(SocialAccount).where(SocialAccount.company_id == user.company_id,
-                                                 SocialAccount.platform == "meta_ads", SocialAccount.provider == "meta"))
+                                                 SocialAccount.platform == "meta_ads"))
     if not acct:
         c.status = "ready"
         db.commit()
         return campaign_out(c)
+    if acct.provider == "mock":
+        c.external_ids = {"meta_campaign_id": f"mock_camp_{c.id[:8]}", "simulated": True}
+        c.status, c.error = "created_paused", ""
+        db.commit()
+        return campaign_out(c)
     try:
         cid = meta.create_paused_campaign(acct.external_id, decrypt(acct.access_token_enc),
-                                          f"EG Brand · {c.objective} · {c.id[:6]}", c.objective)
+                                          f"Seet · {c.objective} · {c.id[:6]}", c.objective)
         c.external_ids, c.status, c.error = {"meta_campaign_id": cid}, "created_paused", ""
     except meta.MetaError as exc:
         c.status, c.error = "failed", str(exc)
@@ -68,16 +83,41 @@ def launch(campaign_id: str, user: User = Depends(current_user), db: Session = D
     return campaign_out(c)
 
 
+def _demo_insights(c: AdCampaign) -> dict:
+    seed = int(hashlib.sha256(c.id.encode("utf-8")).hexdigest()[:8], 16)
+    budget = max(100.0, float(c.budget or 1000))
+    spend = round(budget * 0.18, 2)
+    impressions = int(budget * (3.2 + (seed % 15) / 10.0))
+    reach = int(impressions * 0.78)
+    ctr = round(1.8 + (seed % 18) / 10.0, 2)
+    clicks = max(12, int(impressions * (ctr / 100.0)))
+    cpc = round(spend / max(1, clicks), 2)
+    return {
+        "impressions": impressions,
+        "reach": reach,
+        "clicks": clicks,
+        "spend": spend,
+        "cpc": cpc,
+        "ctr": ctr,
+        "simulated": True,
+    }
+
+
 @router.get("/campaigns/{campaign_id}/insights")
 def insights(campaign_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = _campaign(campaign_id, user, db)
-    mid = (c.external_ids or {}).get("meta_campaign_id")
+    ext = c.external_ids or {}
+    mid = ext.get("meta_campaign_id")
+    if ext.get("simulated"):
+        return {"available": True, "simulated": True, "data": _demo_insights(c)}
     if not mid:
         return {"available": False}
     acct = db.scalar(select(SocialAccount).where(SocialAccount.company_id == user.company_id, SocialAccount.platform == "meta_ads"))
     if not acct:
         return {"available": False}
+    if acct.provider == "mock":
+        return {"available": True, "simulated": True, "data": _demo_insights(c)}
     try:
-        return {"available": True, "data": meta.campaign_insights(mid, decrypt(acct.access_token_enc))}
+        return {"available": True, "simulated": False, "data": meta.campaign_insights(mid, decrypt(acct.access_token_enc))}
     except meta.MetaError as exc:
         raise HTTPException(502, str(exc))

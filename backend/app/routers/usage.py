@@ -15,21 +15,35 @@ from ..serializers import iso
 router = APIRouter(prefix="/api/usage", tags=["usage"])
 
 # Used until the company has real calls for a feature.
-DEFAULT_CALL = {"dna": (1200, 1400), "calendar": (1500, 4500), "regen": (500, 250), "ads": (700, 1100)}
+DEFAULT_CALL = {
+    "discovery": (1100, 700),
+    "strategy": (2200, 3200),
+    "dna": (1200, 1400),
+    "calendar": (1500, 4500),
+    "regen": (500, 250),
+    "reel": (1100, 1200),
+    "talk": (900, 900),
+    "trends": (900, 1000),
+    "quality": (700, 500),
+    "ads": (700, 1100),
+    "report": (1200, 1400),
+}
 
 
 class EconomicsIn(BaseModel):
     in_per_m: float = Field(default=3.0, ge=0)
     out_per_m: float = Field(default=15.0, ge=0)
-    image_cost: float = Field(default=0.04, ge=0)
-    images_per_month: int = Field(default=0, ge=0)
+    image_cost: float = Field(default=0.003, ge=0)
+    images_per_month: int = Field(default=12, ge=0)
     regens_per_month: int = Field(default=20, ge=0)
     ads_plans_per_month: int = Field(default=1, ge=0)
     fee_pct: float = Field(default=3.0, ge=0, le=50)
-    price_egp: float = Field(default=225, ge=0)
-    price_sar: float = Field(default=74, ge=0)
-    fx_egp: float = Field(default=48, gt=0)
+    price_egp: float = Field(default=600, ge=0)
+    price_sar: float = Field(default=99, ge=0)
+    price_aed: float = Field(default=99, ge=0)
+    fx_egp: float = Field(default=54, gt=0)
     fx_sar: float = Field(default=3.75, gt=0)
+    fx_aed: float = Field(default=3.67, gt=0)
     use_measured_cost: bool = True  # use the real recorded cost per call when available
 
 
@@ -77,13 +91,23 @@ def economics(body: EconomicsIn, user: User = Depends(current_user), db: Session
         i, o = (float(ai), float(ao)) if measured else (di, do)
         cost = float(ac) if measured and body.use_measured_cost and ac else i / 1e6 * body.in_per_m + o / 1e6 * body.out_per_m
         per_call[feature] = {"input_tokens": round(i), "output_tokens": round(o), "cost_usd": cost, "measured_calls": n}
-    setup = per_call["dna"]["cost_usd"]
-    monthly_ai = per_call["calendar"]["cost_usd"] + per_call["regen"]["cost_usd"] * body.regens_per_month \
+    setup = per_call["discovery"]["cost_usd"] + per_call["strategy"]["cost_usd"] + per_call["dna"]["cost_usd"]
+    monthly_ai = (
+        per_call["calendar"]["cost_usd"]
+        + per_call["regen"]["cost_usd"] * body.regens_per_month
         + per_call["ads"]["cost_usd"] * body.ads_plans_per_month
+        + per_call["trends"]["cost_usd"] * 8
+        + per_call["quality"]["cost_usd"] * 12
+        + per_call["report"]["cost_usd"]
+    )
     monthly_images = body.image_cost * body.images_per_month
     monthly = monthly_ai + monthly_images
     markets = []
-    for key, price, fx, cur in (("EG", body.price_egp, body.fx_egp, "EGP"), ("SA", body.price_sar, body.fx_sar, "SAR")):
+    for key, price, fx, cur in (
+        ("EG", body.price_egp, body.fx_egp, "EGP"),
+        ("SA", body.price_sar, body.fx_sar, "SAR"),
+        ("AE", body.price_aed, body.fx_aed, "AED"),
+    ):
         usd = price / fx
         fee = usd * body.fee_pct / 100
         gross = usd - fee - monthly

@@ -80,7 +80,8 @@ def generate_script(db: Session, brand: Brand, post: Post, voice: str | None = N
     data = complete_json(db, prompts.reel_script(brand.brief or {}, brand.dna or {}, current, _dialect(reel, brand),
                                                  brand_context(brand, 3000), SECONDS.get(reel["seconds"], 4), reel["style"] == "montage"),
                          company_id=brand.company_id, brand_id=brand.id, feature="reel", tier="quality",
-                         mock=mock.reel_script, max_tokens=2000)
+                         mock=lambda: mock.reel_script(post.headline or post.caption, brand.name, (brand.brief or {}).get("vertical", ""), _dialect(reel, brand)),
+                         max_tokens=2000)
     items = data.get("scenes") if isinstance(data, dict) else None
     scenes = [s for s in (_clean_scene(x) for x in (items or [])[:MAX_SCENES]) if s]
     if len(scenes) < 2:
@@ -106,7 +107,8 @@ def generate_talk(db: Session, brand: Brand, post: Post, topic: str, own_script:
     data = complete_json(db, prompts.talk_script(brand.brief or {}, brand.dna or {}, topic, own_script, seconds,
                                                  int(seconds * WORDS_PER_SECOND), _dialect(reel, brand), brand_context(brand, 3000)),
                          company_id=brand.company_id, brand_id=brand.id, feature="talk", tier="quality",
-                         mock=mock.talk_script, max_tokens=1800)
+                         mock=lambda: mock.talk_script(topic or post.headline, brand.name, (brand.brief or {}).get("vertical", ""), _dialect(reel, brand)),
+                         max_tokens=1800)
     if not isinstance(data, dict):
         raise AIError("invalid_json", "شكل السكريبت مش صحيح")
     lines = [str(x).strip() for x in (data.get("lines") or []) if str(x).strip()][:20]

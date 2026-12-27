@@ -36,7 +36,7 @@ export default function StrategyPage() {
   }
 
   const pal = brand.dna ? palette(brand.dna) : null;
-  const colors = pal ? [pal.primary, pal.accent, pal.secondary, "#A9A7BC"] : ["#F2B640", "#5BC08A", "#E8A33D", "#A9A7BC"];
+  const colors = pal ? [pal.primary, pal.accent, pal.secondary, "#635766"] : ["#C109D9", "#BC6ECC", "#38D39F", "#635766"];
   const money = (n: number) => `${n.toLocaleString("en-US")} ${st.currency}`;
 
   async function makeContent() {
@@ -64,6 +64,11 @@ export default function StrategyPage() {
           </div>
         </div>
         <p style={{ fontSize: 17 }}>{st.summary}</p>
+        {st.last_report_update && (
+          <p className="note" style={{ color: "var(--fg)" }}>
+            <b>آخر تحديث من التقرير الشهري ({st.last_report_update.month}):</b> {st.last_report_update.note}
+          </p>
+        )}
         {(busy || error) && <p className={`status ${error ? "err" : ""}`} aria-live="polite">{error || busy}</p>}
       </section>
 

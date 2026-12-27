@@ -96,6 +96,23 @@ def run_job(db: Session, job: Job) -> dict:
         return {"strategy": services.generate_strategy(db, _brand(db, job))}
     if job.kind == "ads":
         return {"plan": services.plan_ads(db, _brand(db, job), p["objective"], float(p["budget"]), int(p["days"]), p.get("platforms", []))}
+    if job.kind == "trends":
+        from .ai import trends as trends_mod
+
+        items = trends_mod.scan_trends(db, _brand(db, job))
+        return {"trend_ids": [t.id for t in items]}
+    if job.kind == "quality_check":
+        from .ai import quality as quality_mod
+
+        post = db.get(Post, p["post_id"])
+        if not post or post.company_id != job.company_id:
+            raise AIError("not_found", "البوست مش موجود")
+        return {"review": quality_mod.review_post(db, _brand(db, job), post), "post_id": post.id}
+    if job.kind == "monthly_report":
+        from .ai import reports as reports_mod
+
+        rep = reports_mod.generate_report(db, _brand(db, job), str(p["month"]))
+        return {"report_id": rep.id, "month": rep.month}
     raise AIError("unknown_job", f"نوع مهمة غير معروف: {job.kind}")
 
 
@@ -149,6 +166,9 @@ def process_due_posts(limit: int = 10) -> int:
             failed = [k for k, v in results.items() if not v.get("ok")]
             if not failed:
                 post.status, post.error = "published", ""
+                from .routers.posts import sync_post_metrics
+
+                sync_post_metrics(db, post.company_id, post)
             elif post.attempts < MAX_PUBLISH_ATTEMPTS and len(failed) < len(results):
                 # partial failure: retry only the failed platforms
                 post.platforms, post.status = failed, "scheduled"

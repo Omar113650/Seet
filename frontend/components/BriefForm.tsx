@@ -37,7 +37,10 @@ export default function BriefForm({ initial, submitLabel, busy, onSubmit }: {
           <input id="bname" type="text" value={b.name} maxLength={60} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="سيبه فاضي ونقترح 3 أسماء" />
         </label>
         <label className="f" htmlFor="market">السوق
-          <select id="market" value={b.market} onChange={(e) => setB({ ...b, market: e.target.value as Brief["market"], dialect: e.target.value === "SA" ? "saudi" : "egyptian", timezone: DEFAULT_TZ[e.target.value] })}>
+          <select id="market" value={b.market} onChange={(e) => {
+            const m = e.target.value as Brief["market"];
+            setB({ ...b, market: m, dialect: m === "SA" ? "saudi" : m === "EG" ? "egyptian" : "msa", timezone: DEFAULT_TZ[m] });
+          }}>
             {Object.entries(MARKETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </label>

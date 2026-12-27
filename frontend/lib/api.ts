@@ -1,11 +1,12 @@
 import type { Job } from "./types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-const TOKEN_KEY = "egbrand.token";
+const TOKEN_KEY = "seet.token";
+const LEGACY_TOKEN_KEY = "egbrand.token";
 
 export function getToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY);
   } catch {
     return null;
   }
@@ -13,8 +14,13 @@ export function getToken(): string | null {
 
 export function setToken(token: string | null) {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+    }
   } catch {}
 }
 
@@ -22,6 +28,14 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
+}
+
+function resolveApiUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window !== "undefined" && window.location.hostname === "127.0.0.1") {
+    return "http://127.0.0.1:8000";
+  }
+  return API_URL;
 }
 
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
@@ -35,14 +49,31 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     body = JSON.stringify(opts.body);
   }
   let res: Response;
+  const primaryUrl = resolveApiUrl();
   try {
-    res = await fetch(`${API_URL}${path}`, { method: opts.method || (body ? "POST" : "GET"), headers, body });
+    res = await fetch(`${primaryUrl}${path}`, { method: opts.method || (body ? "POST" : "GET"), headers, body });
   } catch {
-    throw new ApiError(0, "مش قادرين نوصل للسيرفر. اتأكد إن الـ API شغال.");
+    // 1) If localhost failed (e.g. IPv6 resolution issue on Windows), retry with 127.0.0.1
+    // 2) If that also fails, fallback to Next.js internal rewrite proxy
+    try {
+      const fallbackUrl = primaryUrl.includes("localhost")
+        ? primaryUrl.replace("localhost", "127.0.0.1")
+        : "http://127.0.0.1:8000";
+      res = await fetch(`${fallbackUrl}${path}`, { method: opts.method || (body ? "POST" : "GET"), headers, body });
+    } catch {
+      try {
+        res = await fetch(path, { method: opts.method || (body ? "POST" : "GET"), headers, body });
+      } catch {
+        throw new ApiError(0, "مش قادرين نوصل للسيرفر. اتأكد إن الـ API شغال.");
+      }
+    }
   }
-  if (res.status === 401 && typeof window !== "undefined" && path !== "/api/auth/login" && path !== "/api/auth/register") {
+  if (res.status === 401 && typeof window !== "undefined" && path !== "/api/auth/login" && path !== "/api/auth/register" && path !== "/api/v1/auth/login" && path !== "/api/v1/auth/register") {
     setToken(null);
-    window.location.href = "/login";
+    const next = window.location.pathname && window.location.pathname !== "/login"
+      ? `?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
+      : "";
+    window.location.href = `/login${next}`;
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
@@ -58,6 +89,7 @@ const JOB_ERRORS: Record<string, string> = {
   invalid_json: "رد الـ AI رجع بشكل غير متوقع. جرّب تاني.",
   upstream_error: "مزود الـ AI مش متاح دلوقتي. جرّب تاني بعد شوية.",
   no_dna: "ولّد هوية البراند الأول.",
+  no_strategy: "اعمل الاستراتيجية الأول.",
 };
 
 /** Polls a background job until it finishes. */

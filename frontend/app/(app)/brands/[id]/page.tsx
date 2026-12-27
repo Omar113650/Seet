@@ -107,7 +107,7 @@ export default function IdentityPage() {
             <div key={x.role + i}><i style={{ background: x.hex }} />
               <span>{x.name || x.role}<br />
                 <label className="small muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <code>{x.hex}</code>
+                  <code dir="ltr">{x.hex}</code>
                   <input type="color" value={x.hex} aria-label={`غيّر اللون ${x.name}`} style={{ width: 28, height: 22, border: 0, background: "none", padding: 0 }}
                     onChange={(e) => patch({ palette: d.palette.map((c, j) => (j === i ? { ...c, hex: e.target.value } : c)) })} />
                 </label>

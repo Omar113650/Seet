@@ -81,7 +81,7 @@ def voice_sample(voice: str):
     """Short demo of a voice, cached on disk so each voice is synthesized once."""
     if voice not in VOICES:
         raise HTTPException(404, "الصوت ده مش موجود")
-    folder = os.path.join(tempfile.gettempdir(), "egbrand-voices")
+    folder = os.path.join(tempfile.gettempdir(), "seet-voices")
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"{voice}-{get_settings().voice_backend}.mp3")
     if not os.path.exists(path):

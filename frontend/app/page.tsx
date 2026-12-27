@@ -2,203 +2,388 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Logo from "@/components/Logo";
-import ThemeToggle from "@/components/ThemeToggle";
-import { api, getToken } from "@/lib/api";
-import { ICONS } from "@/lib/catalog";
+import BrancherzArt from "@/components/BrancherzArt";
+import { GrowCtaFooter } from "@/components/PublicFooter";
+import PublicNav from "@/components/PublicNav";
+import Reveal from "@/components/Reveal";
+import ServiceCardArt from "@/components/ServiceCardArt";
+import { ArrowLeftIcon, CheckIcon } from "@/components/UiIcons";
+import { getToken } from "@/lib/api";
 import { CURRENCY, PLANS, type Market } from "@/lib/plans";
-import type { Vertical } from "@/lib/types";
+import { HOW_STEPS } from "@/lib/siteData";
 
-const FALLBACK_VERTICALS: Vertical[] = [
-  { id: "cars", label: "معارض ووكلاء سيارات", icon: "bolt", pitch: "استفسارات جادة وزيارات للمعرض، مش لايكات" },
-  { id: "restaurants", label: "مطاعم وكافيهات", icon: "cup", pitch: "طلبات وحجوزات وزحمة في الأيام الهادية" },
-  { id: "clinics", label: "عيادات وتجميل", icon: "heart", pitch: "حجوزات مواعيد وثقة في الدكتور" },
-  { id: "real_estate", label: "عقارات ومطورين", icon: "arch", pitch: "عملاء جادين لوحدات معينة، مش متفرجين" },
-  { id: "ecommerce", label: "متاجر أونلاين", icon: "bag", pitch: "مبيعات وسلّات شراء، بعائد واضح على الإعلان" },
-  { id: "creators", label: "صناع محتوى وبراند شخصي", icon: "spark", pitch: "ريلز منتظمة، متابعين حقيقيين، وفرص تعاون" },
+const IMPACT_STATS = [
+  { val: "دقيقتين", lbl: "لتوليد الهوية والخطوات الأولى" },
+  { val: "10 + 1", lbl: "وكيل تسويق متخصص ومنسّق" },
+  { val: "17+ أصل", lbl: "جاهز للطباعة والسوشيال" },
+  { val: "100%", lbl: "موافقتك قبل أي نشر أو إعلان" },
 ];
 
-const STEPS = [
-  ["ندرس مشروعك", "أسئلة زي اللي بتسألها أي وكالة محترمة، وأسئلة مخصوصة لمجالك، وبنقرا موقعك لو موجود."],
-  ["نكتبلك الخطة", "استراتيجية 90 يوم: جمهورك، والمنصات، وأنواع المحتوى، والميزانية، والأهداف، مبنية على أرقامك انت."],
-  ["نعمل المحتوى", "هوية البراند، وبوستات بخط عربي سليم، وريلز بصوت سعودي أو مصري وموسيقى. انت تراجع وتعدّل."],
-  ["ننشر ونقيس", "جدولة ونشر على فيسبوك وانستجرام، وأرقام التفاعل الحقيقية، وخطط إعلانات ما بتصرفش ريال من غير موافقتك."],
+const SHOWCASE_ROWS: {
+  id: string;
+  num: string;
+  eyebrow: string;
+  title: string;
+  desc: string;
+  pills: string[];
+  cta: string;
+  href: string;
+  reverse?: boolean;
+}[] = [
+  {
+    id: "strategy",
+    num: "01",
+    eyebrow: "الفهم والتخطيط",
+    title: "دراسة مشروع وخطة 90 يوم من أرقامك إنت",
+    desc: "نقرأ موقعك ونسألك أسئلة الوكالات، ونطلعلك خطة 3 شهور فيها SWOT وشخصية العميل وأهداف واقعية مع ملف PDF جاهز.",
+    pills: ["تحليل SWOT", "شخصية العميل", "PDF جاهز"],
+    cta: "ابدأ دراسة مشروعك",
+    href: "/register",
+  },
+  {
+    id: "identity",
+    num: "02",
+    eyebrow: "الشعار والهوية",
+    title: "لوجو وهوية بصرية بخطوط عربية سليمة مش مقطّعة",
+    desc: "3 شعارات عالية الدقة ولوحة ألوان معتمدة ونبرة كلام موحّدة تحفظ شخصية براندك في كل بوست وريل.",
+    pills: ["3 شعارات PNG", "ألوان HEX", "خطوط عربية أصلية"],
+    cta: "صمّم هويتك",
+    href: "/register",
+    reverse: true,
+  },
+  {
+    id: "reels",
+    num: "03",
+    eyebrow: "المحتوى والريلز",
+    title: "محتوى الشهر وريلز بصوت مصري وسعودي جاهز للنشر",
+    desc: "كالندر 30 يوم بـ 6 قوالب احترافية، وفيديوهات 9:16 بمونتاج وتعليق صوتي عربي أو شاشة تلقين لو هتصوّر بنفسك.",
+    pills: ["30 يوم محتوى", "MP4 · 9:16", "شاشة تلقين"],
+    cta: "شوف الاستوديو",
+    href: "/services",
+  },
+  {
+    id: "trends",
+    num: "04",
+    eyebrow: "التريند والنشر والقياس",
+    title: "رادار تريند + حارس جودة + إعلانات موقوفة بموافقتك",
+    desc: "نرصد تريندات مصر والخليج يومياً، ونراجع اللهجة والحقوق قبل اعتمادك، وننشر ونقيس النتايج في تقرير شهري يطوّر خطتك.",
+    pills: ["رادار تريند", "حارس جودة", "حملات PAUSED"],
+    cta: "استكشف كل الوكلاء",
+    href: "/services",
+    reverse: true,
+  },
 ];
 
-const FEATURES: [string, string, string, boolean?][] = [
-  ["book", "استراتيجية مش بوستات عشوائية", "كل بوست وريل ليه دور في خطة: جمهور محدد، ورسالة واضحة، وهدف بيتقاس."],
-  ["star8", "هوية براند كاملة", "اسم ولوجو وألوان وخطوط وطريقة كلام، وكلها بتمشي في كل تصميم بعد كده."],
-  ["chat", "خط عربي سليم 100%", "الكلام على التصميم بيتكتب بخطوط عربية حقيقية، فمستحيل يطلع حرف مشوّه زي أدوات الصور العادية."],
-  ["sun", "ريلز بصوت سعودي ومصري", "سكريبت وصور وتعليق صوتي باللهجة وموسيقى بدون حقوق، وفيديو جاهز للنشر في دقايق."],
-  ["bolt", "Agent بيشتغل مش بيرد", "\"جهزلي محتوى أسبوع وانشر كل يوم 9 بالليل\": بيكتب ويصمم ويجدول، وانت بتوافق."],
-  ["bag", "إعلانات بموافقتك", "جمهور وتوزيع ميزانية ونصوص إعلانات، والحملة بتتعمل موقوفة لحد ما تشغّلها بنفسك."],
+const AUDIENCES = [
+  {
+    tag: "أصحاب المشاريع · SMBs",
+    title: "الشركات الناشئة والمشاريع الصغيرة",
+    desc: "تسويق بمستوى وكالة من الدراسة للريلز والنشر — وإنت تراجع وتوافق بس.",
+    points: ["وفر أكتر من 70% من تكلفة الوكالة", "ملكية تجارية كاملة لكل الأصول"],
+    cta: "ابدأ مجاناً",
+    href: "/register",
+    accent: "mulberry" as const,
+  },
+  {
+    tag: "فريلانسرز ووكالات · 5+ براندات",
+    title: "الفريلانسرز والوكالات الصغيرة",
+    desc: "مساحة معزولة لكل عميل بتكلفتها وتقريرها، تسلّم شغل أسرع وتمسك عملاء أكتر.",
+    points: ["رادار تريند وحارس جودة لكل براند", "تتبع هامش الربح وتكلفة الـ AI"],
+    cta: "باقة المحترف",
+    href: "/#pricing",
+    accent: "mint" as const,
+  },
 ];
 
-const COMPARE: [string, string, string, string][] = [
-  ["بيفهم مشروعك ويكتب خطة", "✓", "نص بس", "✗"],
-  ["تصميمات بخط عربي سليم", "✓", "✗", "بإيدك"],
-  ["ريلز بصوت سعودي أو مصري", "✓", "✗", "بإيدك"],
-  ["ينشر ويجدول لوحده", "✓", "✗", "✗"],
-  ["يخطط الإعلانات ويقيس", "✓", "✗", "✗"],
-  ["الوقت اللي بتصرفه", "دقايق للمراجعة", "ساعات", "ساعات"],
+const TRUSTED_SECTORS = [
+  "معارض السيارات",
+  "مطاعم وكافيهات",
+  "عيادات وتجميل",
+  "عقارات ومطورين",
+  "متاجر إلكترونية",
+  "صناع المحتوى",
+  "حاضنات الأعمال",
+  "وكالات التسويق",
 ];
 
 const FAQ: [string, string][] = [
-  ["محتاج أعرف تسويق عشان أستخدمه؟", "لأ. المنصة بتسألك عن مشروعك بلغة بسيطة، وبتطلعلك الخطة والمحتوى. انت بس بتراجع وتوافق."],
-  ["بيكتب بالعامية فعلاً؟", "أيوه. بتختار مصري أو سعودي أو فصحى مبسطة، والكلام والتعليق الصوتي بيطلعوا باللهجة دي."],
-  ["هينشر حاجة من غير ما أشوفها؟", "لأ. مفيش بوست بيتنشر ولا ريال بيتصرف على إعلان من غير موافقتك."],
-  ["الصور والموسيقى ليها حقوق؟", "الصور الحقيقية من مكتبات مسموح استخدامها تجارياً، والموسيقى متولّدة جوه المنصة، وصور منتجك انت دايماً أحسن اختيار."],
-  ["أقدر أجرب الأول؟", "أيوه. التجربة المجانية بتطلعلك الدراسة والاستراتيجية والهوية و5 بوستات وريل، من غير بطاقة دفع."],
-  ["بيشتغل لوكالات؟", "أيوه. باقة الوكالة فيها كذا براند وفريق ولينكات موافقة لعملائك."],
+  ["محتاج أعرف تسويق عشان أستخدم Seet؟", "لأ. جاوب أسئلة بسيطة عن مشروعك وفريق الوكلاء بيبني الخطة والهوية والمحتوى — وإنت توافق بس."],
+  ["بيكتب بالمصري والسعودي وبخط عربي سليم؟", "أيوه. مصري أو سعودي أو فصحى مبسطة، وكل التصميمات والريلز بخطوط عربية أصلية مش مقطّعة."],
+  ["هينشر أو يصرف إعلانات من غير موافقتي؟", "مستحيل. مفيش نشر غير بعد اعتمادك، وأي حملة إعلانية بتتعمل موقوفة (PAUSED) لحد ما تشغّلها بنفسك."],
 ];
-
-function Icon({ name, size = 22 }: { name: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={ICONS[name] || ICONS.spark} />
-    </svg>
-  );
-}
 
 export default function Landing() {
   const [authed, setAuthed] = useState(false);
   const [market, setMarket] = useState<Market>("EG");
-  const [verticals, setVerticals] = useState<Vertical[]>(FALLBACK_VERTICALS);
+
   useEffect(() => {
     setAuthed(!!getToken());
-    try { if (Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Riyadh") setMarket("SA"); } catch {}
-    api<Vertical[]>("/api/verticals").then((v) => v.length && setVerticals(v)).catch(() => {});
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz === "Asia/Riyadh") setMarket("SA");
+      else if (tz === "Asia/Dubai") setMarket("AE");
+    } catch {}
   }, []);
+
   const start = authed ? "/brands" : "/register";
 
   return (
-    <div className="lp">
-      <header className="lp-nav wrap">
-        <Logo size={34} href="/" />
-        <nav className="lp-links" aria-label="أقسام الصفحة">
-          <a href="#how">إزاي بيشتغل</a><a href="#features">المميزات</a><a href="#pricing">الأسعار</a><a href="#faq">أسئلة</a>
-        </nav>
-        <div className="spacer" />
-        <ThemeToggle />
-        {authed
-          ? <Link className="btn primary" href="/brands">لوحة التحكم</Link>
-          : <><Link className="btn lp-login" href="/login">دخول</Link><Link className="btn primary" href="/register">ابدأ مجاناً</Link></>}
-      </header>
+    <div className="pub-shell">
+      <PublicNav />
 
-      <section className="lp-hero wrap">
-        <div className="lp-hero-text">
-          <p className="eyebrow">للبيزنس في مصر والسعودية</p>
-          <h1>فريق التسويق بتاعك<br /><span className="hl">بالذكاء الاصطناعي</span>، بالعربي</h1>
-          <p className="lp-lead">بيدرس مشروعك، ويكتب خطة 90 يوم، ويعمل الهوية والبوستات والريلز بصوت سعودي أو مصري، وينشر ويخطط إعلاناتك. وانت بتوافق على كل خطوة.</p>
-          <div className="row">
-            <Link className="btn primary lg" href={start}>ابدأ مجاناً</Link>
-            <a className="btn lg" href="#how">شوف إزاي بيشتغل</a>
+      {/* 1. Brancherz Minimal Luxury Hero × Seet Core Promise */}
+      <section className="wrap brz-hero">
+        <div className="brz-hero-deco-sq" aria-hidden="true" />
+        <div className="brz-hero-deco-orb" aria-hidden="true" />
+
+        <div className="brz-hero-copy">
+          <div className="brz-hala-stack anim-1">
+            <span className="brz-hala-ar">
+              هلا<span className="dot1">.</span><span className="dot2">.</span>
+            </span>
+            <span className="brz-hala-en" dir="ltr">
+              Hala<span>!</span>
+            </span>
           </div>
-          <p className="small muted">من غير بطاقة دفع · النتيجة الأولى في دقايق</p>
-        </div>
-        <div className="lp-visual" aria-hidden="true">
-          <div className="lp-phone">
-            <div className="lp-phone-screen">
-              <span className="lp-brandtag">درب للسيارات</span>
-              <span className="lp-dots"><i className="on" /><i /><i /></span>
-              <span className="lp-cap">بتدور على عربية<br />مضمونة؟</span>
-              <span className="lp-voice"><span className="lp-wave"><i /><i /><i /><i /><i /></span>صوت سعودي</span>
-            </div>
-          </div>
-          <div className="lp-float lp-f1">
-            <b>استراتيجية 90 يوم</b>
-            <span className="lp-bars"><i style={{ width: "35%" }} /><i style={{ width: "25%" }} /><i style={{ width: "25%" }} /><i style={{ width: "15%" }} /></span>
-            <span className="small muted">المنتج · الثقة · تعليمي · عروض</span>
-          </div>
-          <div className="lp-float lp-f2"><span className="tag ok">مجدول</span><b>الخميس 9:00 م</b><span className="small muted">انستجرام · فيسبوك</span></div>
-        </div>
-      </section>
 
-      <section className="wrap lp-section" id="how">
-        <p className="eyebrow">إزاي بيشتغل</p>
-        <h2>من فكرة المشروع لأول بوست منشور</h2>
-        <ol className="lp-steps">
-          {STEPS.map(([t, d], i) => <li key={t}><span className="lp-num">{i + 1}</span><b>{t}</b><p className="muted">{d}</p></li>)}
-        </ol>
-      </section>
+          <h1 className="brz-hero-kicker anim-2">
+            خلّي الناس تتكلم عن مشروعك.
+          </h1>
 
-      <section className="wrap lp-section" id="features">
-        <p className="eyebrow">المميزات</p>
-        <h2>شغل وكالة كاملة، في مكان واحد</h2>
-        <div className="lp-grid">
-          {FEATURES.map(([icon, t, d]) => (
-            <div key={t} className="lp-card"><span className="vi"><Icon name={icon} /></span><b>{t}</b><p className="muted">{d}</p></div>
-          ))}
-        </div>
-      </section>
+          <p className="brz-hero-p1 anim-2">
+            <b>صيت</b> (<bdi><b>Seet</b></bdi>) فريق تسويقك بالعربي: دراسة مشروع، هوية، محتوى شهري، ريلز، ونشر — وإنت توافق قبل أي حاجة ما تنزل.
+          </p>
 
-      <section className="wrap lp-section">
-        <p className="eyebrow">لكل نوع بيزنس</p>
-        <h2>بيعرف مجالك من أول يوم</h2>
-        <p className="muted lp-sub">لكل مجال أسئلة وأنواع محتوى ومواسم وأهداف خاصة بيه، فالخطة بتطلع مناسبة لمشروعك مش عامة.</p>
-        <div className="verticals">
-          {verticals.map((v) => (
-            <Link key={v.id} href={start} className="vcard" style={{ textDecoration: "none", color: "inherit" }}>
-              <span className="vi"><Icon name={v.icon} /></span><b>{v.label}</b><span className="small muted">{v.pitch}</span>
+          <div className="brz-hero-btns anim-3">
+            <Link className="btn primary lg" href={start}>
+              {authed ? "ادخل لوحة التحكم" : "ابدأ الآن مجاناً"}
             </Link>
-          ))}
+            <Link className="btn white lg" href="#kit">
+              <span>شوف بنعمل إيه</span>
+              <ArrowLeftIcon size={16} />
+            </Link>
+          </div>
+
+          <div className="brz-trust-strip anim-4">
+            <span><CheckIcon size={14} /> بدون بطاقة ائتمان</span>
+            <span><CheckIcon size={14} /> خطوط عربية سليمة</span>
+            <span><CheckIcon size={14} /> موافقتك قبل النشر</span>
+          </div>
+        </div>
+
+        <div className="brz-hero-visual anim-art">
+          <BrancherzArt
+            name="hero-falcon"
+            alt="Seet - فريق التسويق بالذكاء الاصطناعي"
+            className="brz-hero-art"
+          />
         </div>
       </section>
 
-      <section className="wrap lp-section">
-        <p className="eyebrow">المقارنة</p>
-        <h2>ليه مش ChatGPT أو برنامج مونتاج؟</h2>
-        <div className="tbl lp-compare">
-          <table>
-            <thead><tr><th /><th className="lp-us">EG Brand</th><th>ChatGPT وأدوات الكتابة</th><th>CapCut وCanva</th></tr></thead>
-            <tbody>{COMPARE.map(([k, a, b, c]) => <tr key={k}><td>{k}</td><td className="lp-us">{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
-          </table>
-        </div>
-        <p className="small muted">ChatGPT بيقولك تعمل إيه. EG Brand بيعمله، وانت بتوافق.</p>
-      </section>
-
-      <section className="wrap lp-section" id="pricing">
-        <p className="eyebrow">الأسعار</p>
-        <h2>أقل من تمن فريلانسر، وشغل فريق كامل</h2>
-        <div className="row lp-market" role="group" aria-label="السوق">
-          <button type="button" className="chip" aria-pressed={market === "EG"} onClick={() => setMarket("EG")}>مصر</button>
-          <button type="button" className="chip" aria-pressed={market === "SA"} onClick={() => setMarket("SA")}>السعودية</button>
-        </div>
-        <div className="lp-plans">
-          {PLANS.map((p) => (
-            <div key={p.id} className={`lp-plan ${p.featured ? "featured" : ""}`}>
-              {p.featured && <span className="lp-badge">الأكثر اختياراً</span>}
-              <b className="lp-plan-name">{p.name}</b>
-              <p className="lp-price">{p.price[market] === 0 ? "مجاناً" : <>{p.price[market].toLocaleString("en-US")} <span>{CURRENCY[market]} / شهر</span></>}</p>
-              <p className="small muted">{p.blurb}</p>
-              <ul className="lp-feat">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-              <Link className={`btn ${p.featured ? "primary" : ""}`} href={start}>{p.price[market] === 0 ? "ابدأ التجربة" : "اشترك"}</Link>
+      {/* 2. Compact 4-Stat Impact Strip */}
+      <Reveal>
+        <section className="wrap seet-stats" aria-label="أرقام صيت">
+          {IMPACT_STATS.map((s) => (
+            <div key={s.val} className="seet-stat-card">
+              <span className="seet-stat-val">{s.val}</span>
+              <span className="seet-stat-lbl">{s.lbl}</span>
             </div>
           ))}
+        </section>
+      </Reveal>
+
+      {/* 3. Alternating Left / Right 3D Editorial Showcase (replaces dense text walls!) */}
+      <section className="wrap pub-section zig-section" id="kit" style={{ borderTop: 0 }}>
+        <Reveal>
+          <div className="zig-head">
+            <p className="eyebrow">بنعمل إيه</p>
+            <h2>رحلة براندك كاملة، بشكل أبسط مما تتخيل</h2>
+          </div>
+        </Reveal>
+
+        <div className="zig-list">
+          {SHOWCASE_ROWS.map((row) => (
+            <Reveal key={row.id} delay={40}>
+              <article className={`zig-row ${row.reverse ? "reverse" : ""}`}>
+                <div className="zig-copy">
+                  <div className="row" style={{ gap: 10 }}>
+                    <span className="zig-num" dir="ltr">{row.num}</span>
+                    <span className="tag gold">{row.eyebrow}</span>
+                  </div>
+                  <h3>{row.title}</h3>
+                  <p className="muted">{row.desc}</p>
+                  <div className="zig-pills">
+                    {row.pills.map((p) => (
+                      <span key={p} className="tag">{p}</span>
+                    ))}
+                  </div>
+                  <div>
+                    <Link className="btn outline-brand sm" href={row.href}>
+                      <span>{row.cta}</span>
+                      <ArrowLeftIcon size={14} />
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="zig-visual">
+                  <div className="zig-frame">
+                    <ServiceCardArt id={row.id} alt={row.title} />
+                  </div>
+                </div>
+              </article>
+            </Reveal>
+          ))}
         </div>
-        <p className="small muted">سعر المؤسسين: أول 50 مشترك خصم 30% وسعرهم ثابت لمدة سنة.</p>
+
+        <Reveal>
+          <div className="coord-banner" style={{ marginTop: 12 }}>
+            <div style={{ maxWidth: 640 }}>
+              <span className="tag gold">المنسّق · 10 وكلاء بأمر واحد</span>
+              <h3 style={{ marginTop: 8, fontSize: 20 }}>
+                اكتب بالعربي: «جهّزلي أسبوع وانشر كل يوم» أو «ارصد تريندات النهارده»
+              </h3>
+            </div>
+            <div className="row" style={{ gap: 10 }}>
+              <Link className="btn primary" href={start}>جرّب المنسّق</Link>
+              <Link className="btn sm" href="/services">الـ 9 خدمات ←</Link>
+            </div>
+          </div>
+        </Reveal>
       </section>
 
-      <section className="wrap lp-section" id="faq">
-        <p className="eyebrow">أسئلة</p>
-        <h2>أسئلة بتتسأل كتير</h2>
-        <div className="lp-faq">
-          {FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p className="muted">{a}</p></details>)}
+      {/* 4. Ultra-Clean 4-Step Horizontal Timeline */}
+      <section className="wrap pub-section" id="how">
+        <Reveal>
+          <div className="how-band">
+            <div className="pub-sec-head">
+              <div>
+                <p className="eyebrow">طريقتنا</p>
+                <h2>4 خطوات وتبدأ تنشر</h2>
+              </div>
+              <Link className="btn primary sm" href={start}>ابدأ الآن</Link>
+            </div>
+
+            <div className="how-timeline">
+              {HOW_STEPS.map((st) => (
+                <div key={st.num} className={`how-step ${st.highlight ? "hi" : ""}`}>
+                  <span className="how-num" dir="ltr">{st.num}</span>
+                  <h3>{st.title}</h3>
+                  <p>{st.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* 5. Compact Audience Split + Sectors Strip */}
+      <section className="wrap pub-section" id="who">
+        <Reveal>
+          <div className="pub-sec-head">
+            <div>
+              <p className="eyebrow">صيت معمولة لمين؟</p>
+              <h2>لمشروعك أو لكل عملائك</h2>
+            </div>
+            <Link className="btn outline-brand sm" href="/about">عن صيت ←</Link>
+          </div>
+        </Reveal>
+
+        <div className="who-grid">
+          {AUDIENCES.map((p, idx) => (
+            <Reveal key={p.title} delay={idx * 70}>
+              <article className={`who-card ${p.accent}`} style={{ height: "100%" }}>
+                <span className={`tag ${p.accent === "mint" ? "ok" : "gold"}`} style={{ alignSelf: "flex-start" }}>{p.tag}</span>
+                <h3>{p.title}</h3>
+                <p className="muted" style={{ fontSize: 15 }}>{p.desc}</p>
+                <ul className="who-points">
+                  {p.points.map((pt) => (
+                    <li key={pt}><CheckIcon size={15} /><span>{pt}</span></li>
+                  ))}
+                </ul>
+                <div className="spacer" />
+                <div>
+                  <Link className={`btn sm ${p.accent === "mulberry" ? "primary" : "outline-brand"}`} href={p.href}>
+                    <span>{p.cta}</span>
+                    <ArrowLeftIcon size={14} />
+                  </Link>
+                </div>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+
+        <div className="sectors-inline" aria-label="القطاعات">
+          {TRUSTED_SECTORS.map((s) => (
+            <span key={s} className="tag">{s}</span>
+          ))}
         </div>
       </section>
 
-      <section className="wrap lp-cta">
-        <h2>جرّب على مشروعك النهارده</h2>
-        <p>الدراسة والاستراتيجية والهوية وأول بوستات وريل، ببلاش.</p>
-        <Link className="btn primary lg" href={start}>ابدأ مجاناً</Link>
+      {/* 6. Clean Pricing + Short FAQ */}
+      <section className="wrap pub-section" id="pricing">
+        <Reveal>
+          <div className="pub-sec-head">
+            <div>
+              <p className="eyebrow">الباقات</p>
+              <h2>شغل وكالة، بأقل من سعر فريلانسر</h2>
+            </div>
+            <div className="row" role="group" aria-label="السوق">
+              {(["EG", "SA", "AE"] as Market[]).map((m) => (
+                <button key={m} type="button" className="chip" aria-pressed={market === m} onClick={() => setMarket(m)}>
+                  {m === "EG" ? "مصر" : m === "SA" ? "السعودية" : "الإمارات"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+
+        <div className="lp-plans">
+          {PLANS.map((p, idx) => (
+            <Reveal key={p.id} delay={idx * 55}>
+              <div className={`lp-plan ${p.featured ? "featured" : ""}`} style={{ height: "100%" }}>
+                {p.featured && <span className="lp-badge">الأكثر اختياراً</span>}
+                <b className="lp-plan-name">{p.name}</b>
+                <p className="lp-price">
+                  {p.price[market] === 0 ? (
+                    <span style={{ fontFamily: "var(--f-head)", fontSize: 30, color: "var(--fg)", fontWeight: 800 }}>مجاناً</span>
+                  ) : (
+                    <>
+                      {p.price[market].toLocaleString("en-US")} <span>{CURRENCY[market]} / شهر</span>
+                    </>
+                  )}
+                </p>
+                <p className="small muted">{p.audience}</p>
+                <ul className="lp-feat">
+                  {p.features.slice(0, 4).map((f) => (
+                    <li key={f}><CheckIcon size={14} /><span>{f}</span></li>
+                  ))}
+                </ul>
+                {p.extraNote && <p className="small" style={{ color: "var(--brand-text)", fontWeight: 600 }}>{p.extraNote[market]}</p>}
+                <Link className={`btn ${p.featured ? "primary" : p.id === "b2b" ? "outline-brand" : "white"}`} href={p.id === "b2b" ? "/contact" : start}>
+                  {p.price[market] === 0 ? "جرّب مجاناً" : p.id === "b2b" ? "تواصل معنا" : "ابدأ الآن"}
+                </Link>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+
+        <Reveal delay={60}>
+          <div style={{ marginTop: 24 }}>
+            <h3 style={{ marginBottom: 12, fontSize: 20 }}>أسئلة سريعة</h3>
+            <div className="lp-faq">
+              {FAQ.map(([q, a]) => (
+                <details key={q}>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </Reveal>
       </section>
 
-      <footer className="wrap lp-foot">
-        <Logo size={26} />
-        <span className="small muted">© {new Date().getFullYear()} EG Brand</span>
-        <div className="spacer" />
-        <Link className="small muted" href="/login">دخول</Link>
-      </footer>
+      {/* 7. Conversion Footer */}
+      <GrowCtaFooter />
     </div>
   );
 }

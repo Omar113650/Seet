@@ -54,8 +54,14 @@ def redirect_uri() -> str:
 
 def login_url(state: str) -> str:
     s = get_settings()
-    q = urlencode({"client_id": s.meta_app_id, "redirect_uri": redirect_uri(), "state": state,
-                   "scope": ",".join(SCOPES), "response_type": "code"})
+    q = urlencode({
+        "client_id": s.meta_app_id,
+        "redirect_uri": redirect_uri(),
+        "state": state,
+        "scope": ",".join(SCOPES),
+        "response_type": "code",
+        "auth_type": "rerequest",
+    })
     return f"https://www.facebook.com/{s.meta_graph_version}/dialog/oauth?{q}"
 
 
