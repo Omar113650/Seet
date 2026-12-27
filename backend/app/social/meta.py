@@ -14,7 +14,7 @@ import httpx
 from ..config import get_settings
 
 SCOPES = [
-    "pages_show_list", "pages_read_engagement", "pages_manage_posts",
+    "pages_show_list", "pages_read_engagement", "pages_manage_posts", "pages_manage_metadata",
     "instagram_basic", "instagram_content_publish", "business_management",
     "ads_management", "ads_read",
 ]
@@ -210,14 +210,44 @@ OBJECTIVE_MAP = {
 }
 
 
+def _clean_meta_name(name: str) -> str:
+    """Strips 4-byte emojis/surrogates that Meta Ads API sometimes rejects in campaign names."""
+    return "".join(ch for ch in (name or "Seet Campaign") if ord(ch) <= 0xFFFF).strip() or "Seet Campaign"
+
+
 @_network_safe
 def create_paused_campaign(ad_account_id: str, token: str, name: str, objective: str) -> str:
     act = ad_account_id if ad_account_id.startswith("act_") else f"act_{ad_account_id}"
     with httpx.Client(timeout=30) as c:
         data = _check(c.post(f"{_graph()}/{act}/campaigns", data={
-            "name": name, "objective": OBJECTIVE_MAP.get(objective, "OUTCOME_AWARENESS"),
-            "status": "PAUSED", "special_ad_categories": "[]", "access_token": token}))
+            "name": _clean_meta_name(name),
+            "objective": OBJECTIVE_MAP.get(objective, "OUTCOME_TRAFFIC"),
+            "status": "PAUSED",
+            "special_ad_categories": "[]",
+            "is_adset_budget_sharing_enabled": "false",
+            "access_token": token,
+        }))
     return data["id"]
+
+
+@_network_safe
+def toggle_campaign_status(campaign_id: str, token: str, status: str) -> dict:
+    """Switches a Meta campaign between PAUSED and ACTIVE."""
+    if status not in ("PAUSED", "ACTIVE"):
+        raise MetaError("حالة الحملة لازم تكون PAUSED أو ACTIVE")
+    with httpx.Client(timeout=30) as c:
+        return _check(c.post(f"{_graph()}/{campaign_id}", data={"status": status, "access_token": token}))
+
+
+@_network_safe
+def ig_permalink(media_id: str, token: str) -> str:
+    """Fetches the public permalink URL for a published Instagram post/reel (best-effort)."""
+    try:
+        with httpx.Client(timeout=20) as c:
+            data = _check(c.get(f"{_graph()}/{media_id}", params={"fields": "permalink", "access_token": token}))
+            return str(data.get("permalink") or "")
+    except MetaError:
+        return ""
 
 
 @_network_safe

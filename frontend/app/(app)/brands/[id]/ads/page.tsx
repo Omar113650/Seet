@@ -13,6 +13,7 @@ const CAMPAIGN_STATUS: Record<string, [string, string]> = {
   draft: ["مسودة", ""],
   ready: ["جاهزة (اربط حساب إعلانات)", "warn"],
   created_paused: ["اتعملت في Meta (موقوفة)", "ok"],
+  active: ["شغّالة في Meta (ACTIVE)", "ok"],
   failed: ["فشلت", "bad"],
 };
 
@@ -74,6 +75,12 @@ export default function AdsPage() {
   async function remove(id: string) {
     setBusy(`del-${id}`); setError("");
     try { await api(`/api/ads/campaigns/${id}`, { method: "DELETE" }); await load(); }
+    catch (e: any) { setError(e.message); }
+    finally { setBusy(""); }
+  }
+  async function toggle(id: string, active: boolean) {
+    setBusy(`tgl-${id}`); setError("");
+    try { await api(`/api/ads/campaigns/${id}/toggle`, { method: "PATCH", body: { active } }); await load(); }
     catch (e: any) { setError(e.message); }
     finally { setBusy(""); }
   }
@@ -147,6 +154,11 @@ export default function AdsPage() {
           <div><span className="small muted">طلبات متوقعة</span><b>{fmt(estOrders)}</b></div>
           <div><span className="small muted">عائد المبيعات المتوقع</span><b style={{ color: estRoas >= 2 ? "var(--ok-text)" : "var(--warn-text)" }}>{fmt(estRevenue)} {cur}</b></div>
         </div>
+        {brand.brief.market === "EG" && (
+          <p className="small muted">
+            <b>ملاحظة ضريبة القيمة المضافة في مصر (14%):</b> ميزانية إعلانات <bdi dir="ltr">{fmt(form.budget)} EGP</bdi> + ضريبة <bdi dir="ltr">{fmt(form.budget * 0.14)} EGP</bdi> = إجمالي فعلي على الكارت <bdi dir="ltr"><b>{fmt(form.budget * 1.14)} EGP</b></bdi>.
+          </p>
+        )}
       </section>
 
       {plan && (
@@ -235,11 +247,21 @@ export default function AdsPage() {
                             {busy === `launch-${c.id}` ? "..." : "أنشئها في Meta (موقوفة)"}
                           </button>
                         )}
-                        {c.status === "created_paused" && (
-                          <button className="btn sm outline-brand" type="button" disabled={!!busy} onClick={() => loadInsights(c.id)}>
-                            <ChartIcon size={13} />
-                            <span>{busy === `ins-${c.id}` ? "..." : "عرض النتايج"}</span>
-                          </button>
+                        {(c.status === "created_paused" || c.status === "active") && (
+                          <>
+                            <button className="btn sm outline-brand" type="button" disabled={!!busy} onClick={() => loadInsights(c.id)}>
+                              <ChartIcon size={13} />
+                              <span>{busy === `ins-${c.id}` ? "..." : "عرض النتايج"}</span>
+                            </button>
+                            <button
+                              className={`btn sm ${c.status === "active" ? "danger" : "primary"}`}
+                              type="button"
+                              disabled={!!busy}
+                              onClick={() => toggle(c.id, c.status !== "active")}
+                            >
+                              {busy === `tgl-${c.id}` ? "..." : c.status === "active" ? "إيقاف مؤقت" : "تشغيل"}
+                            </button>
+                          </>
                         )}
                         <button className="btn sm danger" type="button" disabled={!!busy} onClick={() => remove(c.id)}>حذف</button>
                       </div>

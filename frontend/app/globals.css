@@ -2767,6 +2767,15 @@ main > * { animation: pageFade 0.45s var(--ease-out) both; }
   font-weight: 700;
 }
 .bkit-code-btn:hover { border-color: var(--brand); color: var(--brand-text); }
+.bkit-ramp {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+}
 .bkit-lp-frame {
   width: 100%;
   height: 520px;
@@ -2774,6 +2783,120 @@ main > * { animation: pageFade 0.45s var(--ease-out) both; }
   border: 1px solid var(--line-strong);
   background: #070707;
 }
+
+/* Gallery Mockups Stage */
+.mkp-stage {
+  border-radius: 22px;
+  padding: clamp(28px, 4vw, 48px) 20px;
+  background: radial-gradient(circle at 20% 0%, rgba(193, 9, 217, 0.14), transparent 55%), var(--surface);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  min-height: 330px;
+}
+.mkp-box {
+  width: min(100%, 340px);
+  padding: 36px 26px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, var(--mkp-p), var(--mkp-d));
+  color: var(--mkp-l);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 28px 56px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.mkp-box-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  opacity: 0.78;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.mkp-box-icon {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--mkp-a);
+  display: grid;
+  place-items: center;
+  margin-block: 6px;
+}
+.mkp-box b { font-size: 32px; line-height: 1.15; }
+.mkp-box span:last-child { font-size: 14px; opacity: 0.88; }
+.mkp-ig {
+  width: min(100%, 340px);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #fff;
+  color: #141414;
+  box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.65);
+}
+.mkp-ig-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.mkp-ig-head div { display: flex; flex-direction: column; line-height: 1.2; }
+.mkp-ig-head small { color: #777; font-size: 11px; }
+.mkp-ig-av { width: 32px; height: 32px; border-radius: 50%; background: var(--mkp-p); color: var(--mkp-l); display: grid; place-items: center; font-weight: 800; }
+.mkp-ig-art {
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(135deg, var(--mkp-d), var(--mkp-p));
+  color: var(--mkp-l);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.mkp-ig-art b { font-size: 24px; color: var(--mkp-a); line-height: 1.25; }
+.mkp-ig-art span { font-size: 13px; opacity: 0.9; }
+.mkp-ig-foot { padding: 12px 14px; font-size: 12.5px; }
+.mkp-cards { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.mkp-biz {
+  width: 280px;
+  height: 168px;
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.65);
+}
+.mkp-biz.front { background: var(--mkp-d); color: var(--mkp-l); align-items: center; text-align: center; border-bottom: 5px solid var(--mkp-a); }
+.mkp-biz.front svg { color: var(--mkp-a); }
+.mkp-biz.front b { font-size: 22px; }
+.mkp-biz.back { background: var(--mkp-l); color: var(--mkp-d); border-inline-start: 8px solid var(--mkp-p); }
+.mkp-biz.back b { font-size: 17px; }
+.mkp-biz.back small { color: var(--mkp-p); font-weight: 600; }
+.mkp-biz-meta { display: flex; flex-direction: column; gap: 2px; font-size: 11px; margin-top: 8px; text-align: right; opacity: 0.85; }
+.mkp-web {
+  width: min(100%, 620px);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.72);
+}
+.mkp-web-bar { display: flex; align-items: center; gap: 6px; padding: 9px 14px; background: #141019; color: #aaa; font-size: 11px; }
+.mkp-web-bar i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
+.mkp-web-bar span { margin-inline-start: auto; }
+.mkp-web-hero {
+  background: linear-gradient(135deg, var(--mkp-d), var(--mkp-s));
+  color: var(--mkp-l);
+  padding: 40px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.mkp-web-pill { font-size: 11px; font-weight: 700; padding: 3px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+.mkp-web-hero b { font-size: 28px; line-height: 1.25; }
+.mkp-web-hero p { font-size: 13.5px; opacity: 0.86; max-width: 440px; }
+.mkp-web-cta { margin-top: 6px; padding: 8px 20px; border-radius: 999px; background: var(--mkp-a); color: var(--mkp-d); font-weight: 800; font-size: 12.5px; }
 
 /* ---------- Teleprompter (Nymera Mulberry Accents) ---------- */
 .prompter { position: fixed; inset: 0; z-index: 50; background: #070707; color: #F1F1F1; display: flex; flex-direction: column; }

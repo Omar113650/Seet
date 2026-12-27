@@ -20,6 +20,10 @@ class CampaignIn(BaseModel):
     plan: dict
 
 
+class ToggleIn(BaseModel):
+    active: bool
+
+
 @router.get("/campaigns")
 def list_campaigns(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(AdCampaign).where(AdCampaign.company_id == user.company_id).order_by(AdCampaign.created_at.desc())).all()
@@ -54,6 +58,34 @@ def delete_campaign(campaign_id: str, user: User = Depends(current_user), db: Se
     db.delete(c)
     db.commit()
     return {"ok": True}
+
+
+@router.patch("/campaigns/{campaign_id}/toggle")
+def toggle_campaign(campaign_id: str, body: ToggleIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Switches a launched Meta campaign between ACTIVE and PAUSED (safe on mock and live Meta accounts)."""
+    c = _campaign(campaign_id, user, db)
+    ext = c.external_ids or {}
+    mid = ext.get("meta_campaign_id")
+    if not mid:
+        raise HTTPException(409, "أنشئ الحملة في Meta الأول")
+    new_meta_status = "ACTIVE" if body.active else "PAUSED"
+    if ext.get("simulated"):
+        c.status = "active" if body.active else "created_paused"
+        c.external_ids = {**ext, "meta_status": new_meta_status}
+        db.commit()
+        return campaign_out(c)
+    acct = db.scalar(select(SocialAccount).where(SocialAccount.company_id == user.company_id, SocialAccount.platform == "meta_ads"))
+    if not acct:
+        raise HTTPException(409, "اربط حساب Meta Ads الأول")
+    try:
+        meta.toggle_campaign_status(mid, decrypt(acct.access_token_enc), new_meta_status)
+        c.status = "active" if body.active else "created_paused"
+        c.external_ids = {**ext, "meta_status": new_meta_status}
+        c.error = ""
+    except meta.MetaError as exc:
+        raise HTTPException(502, str(exc))
+    db.commit()
+    return campaign_out(c)
 
 
 @router.post("/campaigns/{campaign_id}/launch")

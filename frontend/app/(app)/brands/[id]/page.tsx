@@ -9,13 +9,17 @@ import { api, waitJob } from "@/lib/api";
 import {
   bestWcag,
   buildBrochureHtml,
+  buildEmailSignatureHtml,
+  buildGuidelinesText,
   buildLandingPageHtml,
   buildLogoSvg,
   computeBrandScore,
   downloadText,
   drawBusinessCard,
   hexToCmyk,
+  hexToHsl,
   hexToRgb,
+  tintRamp,
 } from "@/lib/brandKit";
 import { FONTS_AR, ICON_LABELS, ICONS } from "@/lib/catalog";
 import { downloadCanvas, drawLogo, nameOf, palette } from "@/lib/render";
@@ -91,7 +95,11 @@ export default function IdentityPage() {
   const [editBrief, setEditBrief] = useState(false);
   const [copiedHex, setCopiedHex] = useState("");
   const [copiedHtml, setCopiedHtml] = useState(false);
+  const [copiedSig, setCopiedSig] = useState(false);
+  const [copiedGuide, setCopiedGuide] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [typeSample, setTypeSample] = useState("جودة تبان من أول نظرة، وتجربة تستاهل تحكي عنها.");
+  const [mockupMode, setMockupMode] = useState<"packaging" | "social" | "card" | "landing">("packaging");
   const [cardInfo, setCardInfo] = useState({
     owner: brand.name || "",
     role: "المؤسس والمدير العام",
@@ -129,6 +137,8 @@ export default function IdentityPage() {
     try {
       await navigator.clipboard.writeText(val);
       if (key === "html") { setCopiedHtml(true); setTimeout(() => setCopiedHtml(false), 1800); }
+      else if (key === "sig") { setCopiedSig(true); setTimeout(() => setCopiedSig(false), 1800); }
+      else if (key === "guide") { setCopiedGuide(true); setTimeout(() => setCopiedGuide(false), 1800); }
       else { setCopiedHex(key); setTimeout(() => setCopiedHex(""), 1400); }
     } catch { setError("انسخ الكود يدوياً"); }
   }
@@ -139,13 +149,23 @@ export default function IdentityPage() {
       <button className="btn sm" type="button" disabled={busy} onClick={() => regenerate()}>ولّد هوية جديدة</button>
       <button className="btn sm outline-brand" type="button" onClick={() => window.print()}>حفظ دليل الهوية PDF</button>
       {d && (
-        <button
-          className="btn sm outline-brand"
-          type="button"
-          onClick={() => downloadText(buildBrochureHtml(brand), `${nameOf(d).en || "brand"}-brochure.html`, "text/html;charset=utf-8")}
-        >
-          بروشور للطباعة (A4)
-        </button>
+        <>
+          <button
+            className="btn sm outline-brand"
+            type="button"
+            onClick={() => copy(buildGuidelinesText(brand), "guide")}
+          >
+            <CopyIcon size={14} />
+            <span>{copiedGuide ? "اتنسخ الدليل ✓" : "نسخ دليل الهوية"}</span>
+          </button>
+          <button
+            className="btn sm outline-brand"
+            type="button"
+            onClick={() => downloadText(buildBrochureHtml(brand), `${nameOf(d).en || "brand"}-brochure.html`, "text/html;charset=utf-8")}
+          >
+            بروشور للطباعة (A4)
+          </button>
+        </>
       )}
       {status && <span className="status">{status}</span>}
       {error && <span className="status err">{error}</span>}
@@ -223,13 +243,17 @@ export default function IdentityPage() {
         </div>
       </section>
 
-      {/* Colors (HEX + RGB + CMYK + WCAG) & Fonts */}
+      {/* Colors (HEX + RGB + HSL + CMYK + WCAG + Tint Ramp) & Fonts Tester */}
       <div className="grid2">
         <section className="panel">
-          <h3>منظومة الألوان (HEX · RGB · CMYK · WCAG)</h3>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h3>منظومة الألوان (HEX · RGB · HSL · CMYK)</h3>
+            <span className="tag gold" dir="ltr">60-30-10 Rule</span>
+          </div>
           <div className="bkit-swatches">
             {d.palette.map((x, i) => {
               const rgb = hexToRgb(x.hex);
+              const hsl = hexToHsl(x.hex);
               const cmyk = hexToCmyk(x.hex);
               const wcag = bestWcag(x.hex);
               return (
@@ -253,8 +277,12 @@ export default function IdentityPage() {
                       <button type="button" className="bkit-code-btn" onClick={() => copy(x.hex, x.hex + i)}>
                         {copiedHex === x.hex + i ? "Copied ✓" : x.hex.toUpperCase()}
                       </button>
-                      <span>RGB {rgb.r}, {rgb.g}, {rgb.b}</span>
+                      <span>RGB {rgb.r},{rgb.g},{rgb.b}</span>
+                      <span>HSL {hsl.h}°,{hsl.s}%,{hsl.l}%</span>
                       <span>CMYK {cmyk.c}/{cmyk.m}/{cmyk.y}/{cmyk.k}</span>
+                    </div>
+                    <div className="bkit-ramp" aria-hidden="true">
+                      {tintRamp(x.hex).map((bg, idx) => <span key={idx} style={{ background: bg }} />)}
                     </div>
                   </div>
                 </div>
@@ -263,12 +291,103 @@ export default function IdentityPage() {
           </div>
         </section>
         <section className="panel">
-          <h3>الخطوط والتيبوغرافيا</h3>
-          <p style={{ fontFamily: `'${d.font_ar}', serif`, fontSize: 34, lineHeight: 1.4 }}>{n.ar} · {d.tagline_ar}</p>
+          <h3>الخطوط ومختبر الكتابة الحي</h3>
+          <p style={{ fontFamily: `'${d.font_ar}', serif`, fontSize: 32, lineHeight: 1.4 }}>{typeSample || n.ar}</p>
           <p style={{ fontFamily: `'${d.font_en}', serif`, fontSize: 22 }} dir="ltr">{n.en} — {d.tagline_en}</p>
+          <label className="f">جرّب أي جملة بخط براندك ({d.font_ar})
+            <input type="text" value={typeSample} onChange={(e) => setTypeSample(e.target.value)} placeholder="اكتب جملة للتجربة..." />
+          </label>
           <p className="small muted">العناوين: {d.font_ar} · الإنجليزي: {d.font_en} · النص: IBM Plex Sans Arabic</p>
         </section>
       </div>
+
+      {/* 4-Mode Brand Mockup Gallery */}
+      <section className="panel">
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <p className="eyebrow">معرض الموك أبس · Gallery Mockups</p>
+            <h3>شوف براندك مطبّق على أرض الواقع</h3>
+          </div>
+          <div className="row" style={{ gap: 6 }} role="group" aria-label="اختر نوع الموك أب">
+            {([
+              ["packaging", "تغليف وعبوة"],
+              ["social", "بوست إنستجرام"],
+              ["card", "بطاقة عمل"],
+              ["landing", "صفحة هبوط"],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className="chip"
+                aria-pressed={mockupMode === key}
+                onClick={() => setMockupMode(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mkp-stage" style={{ ["--mkp-p" as any]: p.primary, ["--mkp-s" as any]: p.secondary, ["--mkp-a" as any]: p.accent, ["--mkp-d" as any]: p.dark, ["--mkp-l" as any]: p.light }}>
+          {mockupMode === "packaging" && (
+            <div className="mkp-box">
+              <span className="mkp-box-badge" dir="ltr">ORIGINAL · EDITION</span>
+              <div className="mkp-box-icon">
+                <svg width="46" height="46" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={ICONS[d.icon] || ICONS.spark} />
+                </svg>
+              </div>
+              <b style={{ fontFamily: `'${d.font_ar}', sans-serif` }}>{n.ar}</b>
+              <span>{d.tagline_ar}</span>
+            </div>
+          )}
+          {mockupMode === "social" && (
+            <div className="mkp-ig">
+              <div className="mkp-ig-head">
+                <span className="mkp-ig-av">{n.ar.slice(0, 1)}</span>
+                <div><b>{n.ar}</b><small dir="ltr">@{(n.en || "brand").toLowerCase().replace(/\s+/g, "")}</small></div>
+              </div>
+              <div className="mkp-ig-art">
+                <b style={{ fontFamily: `'${d.font_ar}', sans-serif` }}>{d.tagline_ar || n.ar}</b>
+                <span>{d.positioning}</span>
+              </div>
+              <div className="mkp-ig-foot">
+                <b>{n.ar}</b> {d.tagline_ar}
+              </div>
+            </div>
+          )}
+          {mockupMode === "card" && (
+            <div className="mkp-cards">
+              <div className="mkp-biz front">
+                <svg width="34" height="34" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={ICONS[d.icon] || ICONS.spark} />
+                </svg>
+                <b style={{ fontFamily: `'${d.font_ar}', sans-serif` }}>{n.ar}</b>
+                <small>{d.tagline_ar}</small>
+              </div>
+              <div className="mkp-biz back">
+                <b style={{ fontFamily: `'${d.font_ar}', sans-serif` }}>{cardInfo.owner || n.ar}</b>
+                <small>{cardInfo.role}</small>
+                <div dir="ltr" className="mkp-biz-meta">
+                  <span>{cardInfo.phone}</span>
+                  <span>{cardInfo.email}</span>
+                  <span>{cardInfo.website}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          {mockupMode === "landing" && (
+            <div className="mkp-web">
+              <div className="mkp-web-bar"><i /><i /><i /><span dir="ltr">https://{cardInfo.website.replace(/^https?:\/\//, "") || "brand.com"}</span></div>
+              <div className="mkp-web-hero">
+                <span className="mkp-web-pill">{n.en || n.ar}</span>
+                <b style={{ fontFamily: `'${d.font_ar}', sans-serif` }}>{d.tagline_ar || n.ar}</b>
+                <p>{d.positioning}</p>
+                <span className="mkp-web-cta">ابدأ تجربتك الآن</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Double-Sided Business Card Generator */}
       <section className="panel">
@@ -288,6 +407,20 @@ export default function IdentityPage() {
         <div className="grid2">
           <BusinessCardCanvas dna={d} side={0} info={cardInfo} />
           <BusinessCardCanvas dna={d} side={1} info={cardInfo} />
+        </div>
+        <div className="bkit-sw-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+          <div>
+            <b>توقيع الإيميل الاحترافي (HTML — Gmail / Outlook)</b>
+            <p className="small muted">انسخ الكود والزقه مباشرة في إعدادات توقيع الإيميل بتاعك.</p>
+          </div>
+          <button
+            className="btn sm outline-brand"
+            type="button"
+            onClick={() => copy(buildEmailSignatureHtml(d, cardInfo), "sig")}
+          >
+            <CopyIcon size={14} />
+            <span>{copiedSig ? "اتنسخ التوقيع ✓" : "نسخ كود التوقيع HTML"}</span>
+          </button>
         </div>
       </section>
 

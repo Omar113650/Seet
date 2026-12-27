@@ -215,7 +215,7 @@ export type Campaign = {
   days: number;
   platforms: string[];
   plan: AdPlan;
-  status: "draft" | "ready" | "created_paused" | "failed";
+  status: "draft" | "ready" | "created_paused" | "active" | "failed";
   external_ids: Record<string, string>;
   error: string;
 };

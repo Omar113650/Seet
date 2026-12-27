@@ -34,6 +34,75 @@ export function hexToCmyk(hex: string): { c: number; m: number; y: number; k: nu
   return { c, m, y, k: Math.round(k * 100) };
 }
 
+export function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const { r, g, b } = hexToRgb(hex);
+  const rr = r / 255, gg = g / 255, bb = b / 255;
+  const max = Math.max(rr, gg, bb), min = Math.min(rr, gg, bb);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rr) h = (gg - bb) / d + (gg < bb ? 6 : 0);
+    else if (max === gg) h = (bb - rr) / d + 2;
+    else h = (rr - gg) / d + 4;
+    h /= 6;
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+/** Generates a 5-step opacity tint ramp for any brand swatch. */
+export function tintRamp(hex: string): string[] {
+  const { r, g, b } = hexToRgb(hex);
+  return [1, 0.78, 0.56, 0.34, 0.16].map((a) => `rgba(${r}, ${g}, ${b}, ${a})`);
+}
+
+/** Generates a copyable HTML table Email Signature (Gmail / Outlook safe). */
+export function buildEmailSignatureHtml(
+  dna: Dna,
+  info: { owner: string; role: string; phone: string; email: string; website: string },
+): string {
+  const p = palette(dna);
+  const n = nameOf(dna);
+  return `<table dir="rtl" cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;border-collapse:collapse;color:${p.dark};">
+  <tr>
+    <td style="padding-left:14px;border-left:4px solid ${p.primary};vertical-align:top;">
+      <div style="font-size:17px;font-weight:700;color:${p.primary};line-height:1.3;">${esc(info.owner || n.ar)}</div>
+      <div style="font-size:13px;color:#555;margin:2px 0 6px;">${esc(info.role || n.ar)} · ${esc(n.ar)}</div>
+      <div style="font-size:12px;color:#333;direction:ltr;text-align:right;line-height:1.6;">
+        ${info.phone ? `<div>${esc(info.phone)}</div>` : ""}
+        ${info.email ? `<div><a href="mailto:${esc(info.email)}" style="color:${p.primary};text-decoration:none;">${esc(info.email)}</a></div>` : ""}
+        ${info.website ? `<div><a href="https://${esc(info.website.replace(/^https?:\/\//, ""))}" style="color:${p.secondary};text-decoration:none;">${esc(info.website)}</a></div>` : ""}
+      </div>
+    </td>
+  </tr>
+</table>`;
+}
+
+/** Plain-text Brand Guidelines summary for quick sharing with designers/clients. */
+export function buildGuidelinesText(brand: Brand): string {
+  const d = brand.dna!;
+  const n = nameOf(d);
+  const colors = (d.palette || [])
+    .map((c) => {
+      const rgb = hexToRgb(c.hex);
+      const cmyk = hexToCmyk(c.hex);
+      return `- ${c.name || c.role}: ${c.hex.toUpperCase()} | RGB(${rgb.r},${rgb.g},${rgb.b}) | CMYK(${cmyk.c}/${cmyk.m}/${cmyk.y}/${cmyk.k})`;
+    })
+    .join("\n");
+  return [
+    `دليل هوية البراند — ${n.ar} (${n.en})`,
+    d.tagline_ar ? `الشعار اللفظي: ${d.tagline_ar}` : "",
+    d.positioning ? `التموضع: ${d.positioning}` : "",
+    d.audience ? `الجمهور: ${d.audience}` : "",
+    `\nالخطوط:\n- عربي (عناوين): ${d.font_ar}\n- إنجليزي: ${d.font_en}\n- نصوص: IBM Plex Sans Arabic`,
+    `\nالألوان (قاعدة 60-30-10):\n${colors}`,
+    `\nالنبرة:\n${d.tone}`,
+    `اعمل:\n${d.voice_do.map((x) => `✓ ${x}`).join("\n")}`,
+    `ما تعملش:\n${d.voice_dont.map((x) => `✗ ${x}`).join("\n")}`,
+  ].filter(Boolean).join("\n");
+}
+
 function relLum(hex: string): number {
   const { r, g, b } = hexToRgb(hex);
   const f = (v: number) => {
