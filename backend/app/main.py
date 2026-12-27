@@ -30,6 +30,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     s = get_settings()
+    s.export_ai_env()
     app = FastAPI(title="Seet API", version="0.3.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
@@ -49,8 +50,9 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "ai": "live" if s.ai_live else "mock", "social": "live" if s.social_live else "mock",
-                "images": s.image_backend, "stock": s.stock_backend or "off", "voice": s.voice_backend}
+        cur = get_settings()
+        return {"ok": True, "ai": "live" if cur.ai_live else "mock", "social": "live" if cur.social_live else "mock",
+                "images": cur.image_backend, "stock": cur.stock_backend or "off", "voice": cur.voice_backend}
 
     @app.post("/api/cron/tick")
     def cron_tick(x_cron_secret: str = Header(default="")):

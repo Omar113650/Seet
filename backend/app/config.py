@@ -25,6 +25,11 @@ class Settings(BaseSettings):
 
     # AI
     ai_mode: str = "auto"  # auto | mock | live
+    groq_api_key: str = ""
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+    gemini_api_key: str = ""
+    togetherai_api_key: str = ""
     llm_fast_models: str = "groq/openai/gpt-oss-20b"
     llm_quality_models: str = "groq/openai/gpt-oss-120b,groq/qwen/qwen3.8-27b"
     llm_timeout_seconds: int = 120
@@ -69,13 +74,20 @@ class Settings(BaseSettings):
     meta_graph_version: str = "v23.0"
     meta_redirect_path: str = "/api/social/meta/callback"
 
+    def export_ai_env(self) -> None:
+        """Copies AI keys loaded from .env into os.environ so LiteLLM discovers them automatically."""
+        for k in AI_KEY_VARS:
+            val = getattr(self, k.lower(), "")
+            if val and not os.environ.get(k):
+                os.environ[k] = val
+
     @property
     def ai_live(self) -> bool:
         if self.ai_mode == "mock":
             return False
         if self.ai_mode == "live":
             return True
-        return any(os.environ.get(k) for k in AI_KEY_VARS)
+        return any(os.environ.get(k) or getattr(self, k.lower(), "") for k in AI_KEY_VARS)
 
     @property
     def image_backend(self) -> str:

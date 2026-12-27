@@ -1,17 +1,17 @@
-# نشر EG Brand أونلاين ببلاش
+# نشر Seet (صيت) أونلاين — الفرونت على Vercel والباك والـ AI جاهزين للإنتاج
 
-الخطة دي بتشغّل المنصة كاملة من غير ما تدفع حاجة، وتنفع للديمو ولأول كام عميل. الحدود المجانية بتتغير، فراجعها في صفحة كل خدمة قبل ما تعتمد عليها.
+الريبو الرسمي: **https://github.com/Omar113650/Seet**
 
-| الجزء | الخدمة | المجاني (وقت كتابة الملف) | ملاحظات |
-|---|---|---|---|
-| قاعدة البيانات | [Neon](https://neon.tech) Postgres | حوالي 0.5GB | كفاية جداً لمئات البراندات |
-| الـ API والـ worker | [Render](https://render.com) Web Service | Free instance | بينام بعد ربع ساعة من غير زيارات، وبنصحّيه بالـ cron تحت |
-| الواجهة | [Netlify](https://netlify.com) أو [Vercel](https://vercel.com) | Free | خطة Vercel المجانية للاستخدام الشخصي بس. لما يبقى عندك عملاء بيدفعوا استخدم Netlify أو Vercel Pro |
-| تخزين التصميمات | [Cloudflare R2](https://developers.cloudflare.com/r2/) | 10GB ومفيش رسوم تحميل | لازم يكون عام، عشان Instagram بينزّل الصورة من رابط |
-| الـ AI للكلام | [Groq](https://console.groq.com) | Free tier بحدود في الدقيقة واليوم | لو اتزنقت ضيف `GEMINI_API_KEY` كـ fallback (عنده Free tier برضه) |
-| صور الـ AI | [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) (FLUX schnell) | حصة يومية مجانية | نفس حساب R2 |
-| صور حقيقية | [Pixabay API](https://pixabay.com/api/docs/) | مجاني، والمفتاح بيطلع أول ما تسجّل، والاستخدام التجاري مسموح | المنصة بتنزّل الصورة عندها، زي ما شروطهم بتطلب، وبتعرض اسم المصور |
-| تشغيل المهام كل 5 دقايق | [cron-job.org](https://cron-job.org) | مجاني | بيصحّي Render وبينشر البوستات اللي جه ميعادها |
+| الجزء | الخدمة | ملاحظات |
+|---|---|---|
+| الواجهة (Next.js 15) | [Vercel](https://vercel.com) | `Root Directory: frontend` + `NEXT_PUBLIC_API_URL=https://<backend-url>` |
+| الـ API والـ Worker (`ffmpeg` للريلز) | [Render](https://render.com) (ملف `render.yaml` جاهز!) | Docker من `backend/Dockerfile` عشان الريلز والمهام الخلفية تشتغل بالكامل |
+| قاعدة البيانات | [Neon](https://neon.tech) Postgres | غيّر أول الرابط من `postgresql://` لـ `postgresql+psycopg://` |
+| تخزين الصور والفيديوهات | [Cloudflare R2](https://developers.cloudflare.com/r2/) | عام (Public) عشان Instagram ينزّل الصور للـ publishing |
+| الـ AI للكلام | [Groq](https://console.groq.com) + [Gemini](https://aistudio.google.com) fallback | `AI_MODE=auto` بيشتغل حي تلقائياً بمجرد إضافة أي مفتاح |
+| صور حقيقية | [Pixabay API](https://pixabay.com/api/docs/) | مجاني، تجاري |
+| صور الـ AI | Cloudflare Workers AI أو `FAL_KEY` | أو Pollinations كبديل مجاني |
+| تشغيل المهام لو السيرفر نايم | [cron-job.org](https://cron-job.org) | `POST /api/cron/tick` بهيدر `X-Cron-Secret` كل 5 دقايق |
 
 ## 1) قاعدة البيانات (Neon)
 1. اعمل project، وانسخ الـ connection string.
