@@ -8,6 +8,7 @@ import { CheckIcon, CopyIcon, SparkIcon } from "@/components/UiIcons";
 import { api, waitJob } from "@/lib/api";
 import {
   bestWcag,
+  buildBrochureHtml,
   buildLandingPageHtml,
   buildLogoSvg,
   computeBrandScore,
@@ -137,6 +138,15 @@ export default function IdentityPage() {
       <button className="btn sm" type="button" onClick={() => setEditBrief(!editBrief)}>{editBrief ? "إلغاء" : "عدّل وصف المشروع"}</button>
       <button className="btn sm" type="button" disabled={busy} onClick={() => regenerate()}>ولّد هوية جديدة</button>
       <button className="btn sm outline-brand" type="button" onClick={() => window.print()}>حفظ دليل الهوية PDF</button>
+      {d && (
+        <button
+          className="btn sm outline-brand"
+          type="button"
+          onClick={() => downloadText(buildBrochureHtml(brand), `${nameOf(d).en || "brand"}-brochure.html`, "text/html;charset=utf-8")}
+        >
+          بروشور للطباعة (A4)
+        </button>
+      )}
       {status && <span className="status">{status}</span>}
       {error && <span className="status err">{error}</span>}
     </div>

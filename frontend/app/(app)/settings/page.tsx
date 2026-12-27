@@ -24,6 +24,8 @@ type Status = {
   live_platforms: string[];
 };
 type IntegrationItem = { id: string; name: string; mode: string; provider: string; detail: string; env_keys: string[] };
+type MetaPageOption = { id: string; name: string; has_instagram: boolean; instagram_username: string };
+type MetaAdOption = { id: string; name: string; currency: string };
 type TabId = "accounts" | "meta-setup" | "system";
 
 const META_RESULT: Record<string, string> = {
@@ -55,6 +57,11 @@ export default function SettingsPage() {
 
   // Optional advanced fallback token
   const [token, setTokenText] = useState("");
+  // Multi-page & Ad Account selector when connected via Meta OAuth
+  const [metaPages, setMetaPages] = useState<MetaPageOption[]>([]);
+  const [metaAds, setMetaAds] = useState<MetaAdOption[]>([]);
+  const [selPage, setSelPage] = useState("");
+  const [selAd, setSelAd] = useState("");
 
   const load = useCallback(async () => {
     const [s, a, ints] = await Promise.all([
@@ -65,7 +72,29 @@ export default function SettingsPage() {
     setStatus(s);
     setAccounts(a);
     setIntegrations(ints.items || []);
+    if (a.some((x) => x.provider === "meta")) {
+      api<{ connected: boolean; pages: MetaPageOption[]; ad_accounts: MetaAdOption[] }>("/api/social/meta/assets")
+        .then((res) => {
+          setMetaPages(res.pages || []);
+          setMetaAds(res.ad_accounts || []);
+          const curFb = a.find((x) => x.provider === "meta" && x.platform === "facebook");
+          const curAd = a.find((x) => x.provider === "meta" && x.platform === "meta_ads");
+          setSelPage(curFb?.external_id || res.pages?.[0]?.id || "");
+          setSelAd(curAd?.external_id || res.ad_accounts?.[0]?.id || "");
+        })
+        .catch(() => {});
+    } else {
+      setMetaPages([]);
+      setMetaAds([]);
+    }
   }, []);
+
+  const switchMetaAssets = () => run("switch-meta", async () => {
+    if (!selPage) return;
+    await api("/api/social/meta/select", { body: { page_id: selPage, ad_account_id: selAd } });
+    setMsg("تم تحديث الصفحة وحساب الإعلانات المربوطين بنجاح.");
+    await load();
+  });
 
   useEffect(() => {
     load().catch((e) => setError(e.message));
@@ -221,6 +250,43 @@ export default function SettingsPage() {
               </div>
             </div>
           </section>
+
+          {(metaPages.length > 1 || metaAds.length > 1) && (
+            <section className="panel">
+              <div>
+                <p className="eyebrow">اختيار الأصول المربوطة · Meta Assets</p>
+                <h3>اختر الصفحة وحساب الإعلانات النشطين</h3>
+                <p className="small muted">حساب Facebook بتاعك عنده أكتر من صفحة أو حساب إعلانات — حدد اللي عايز Seet تنشر وتقيس عليه.</p>
+              </div>
+              <div className="grid2">
+                {metaPages.length > 0 && (
+                  <label className="f">صفحة Facebook (+ Instagram المرتبط بها)
+                    <select value={selPage} onChange={(e) => setSelPage(e.target.value)}>
+                      {metaPages.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}{p.has_instagram ? ` · IG: @${p.instagram_username}` : " (بدون Instagram مرتبط)"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {metaAds.length > 0 && (
+                  <label className="f">حساب الإعلانات (Meta Ads)
+                    <select value={selAd} onChange={(e) => setSelAd(e.target.value)}>
+                      {metaAds.map((ad) => (
+                        <option key={ad.id} value={ad.id}>{ad.name} ({ad.currency || ad.id})</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <div className="row">
+                <button className="btn primary sm" type="button" disabled={!!busy || !selPage} onClick={switchMetaAssets}>
+                  {busy === "switch-meta" ? "جاري التحديث..." : "حفظ الصفحة المختارة"}
+                </button>
+              </div>
+            </section>
+          )}
 
           <section className="panel">
             <div className="row" style={{ justifyContent: "space-between" }}>

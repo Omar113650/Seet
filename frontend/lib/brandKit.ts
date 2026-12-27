@@ -293,3 +293,83 @@ export function buildLandingPageHtml(brand: Brand): string {
 </body>
 </html>`;
 }
+
+/** Generates a printable A4 Brand Brochure / One-Pager (save as PDF via browser print dialog). */
+export function buildBrochureHtml(brand: Brand): string {
+  const d = brand.dna!;
+  const p = palette(d);
+  const n = nameOf(d);
+  const st = brand.strategy;
+  const usps = st?.positioning?.usp?.length ? st.positioning.usp : d.voice_do.slice(0, 3);
+  const offer = st?.offers?.[0];
+  const fgOnPrimary = relLum(p.primary) > 0.45 ? p.dark : p.light;
+  const arFont = d.font_ar || "Cairo";
+  const fontUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(arFont)}:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap`;
+  const iconPath = ICONS[d.icon] || ICONS.spark;
+  const swRows = (d.palette || []).map((c) => {
+    const rgb = hexToRgb(c.hex);
+    const cmyk = hexToCmyk(c.hex);
+    return `<div class="sw"><span class="dot" style="background:${c.hex}"></span><div><b>${esc(c.name || c.role)}</b><div dir="ltr" class="mono">${esc(c.hex.toUpperCase())} · RGB(${rgb.r},${rgb.g},${rgb.b}) · CMYK(${cmyk.c}/${cmyk.m}/${cmyk.y}/${cmyk.k})</div></div></div>`;
+  }).join("");
+
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>بروشور ${esc(n.ar)}</title>
+  <link href="${fontUrl}" rel="stylesheet" />
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"IBM Plex Sans Arabic", sans-serif; color:${p.dark}; background:#fff; line-height:1.7; padding:24px; max-width:860px; margin:0 auto; }
+    .hero { background:${p.primary}; color:${fgOnPrimary}; border-radius:20px; padding:34px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    .hero h1 { font-family:"${esc(arFont)}", sans-serif; font-size:40px; line-height:1.2; }
+    .hero p { opacity:.9; font-size:17px; margin-top:8px; }
+    .logo-box { width:84px; height:84px; border-radius:20px; background:rgba(255,255,255,.16); display:grid; place-items:center; flex:none; }
+    section { margin-top:22px; padding:20px; border:1px solid #e5e2e8; border-radius:16px; break-inside:avoid; }
+    h2 { font-family:"${esc(arFont)}", sans-serif; font-size:21px; color:${p.primary}; margin-bottom:10px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    ul { padding-inline-start:20px; }
+    .sw { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #f0edf3; }
+    .dot { width:28px; height:28px; border-radius:8px; border:1px solid rgba(0,0,0,.1); flex:none; }
+    .mono { font-family:monospace; font-size:11.5px; color:#555; }
+    .print-bar { margin-bottom:14px; display:flex; justify-content:flex-end; }
+    .print-bar button { padding:8px 18px; border-radius:999px; border:0; background:${p.primary}; color:${fgOnPrimary}; font-weight:700; cursor:pointer; }
+    @media print { .print-bar { display:none; } body { padding:0; } }
+  </style>
+</head>
+<body>
+  <div class="print-bar"><button onclick="window.print()">طباعة / حفظ PDF</button></div>
+  <div class="hero">
+    <div>
+      <h1>${esc(n.ar)}</h1>
+      <p>${esc(d.tagline_ar || brand.brief?.idea || "")}</p>
+    </div>
+    <div class="logo-box">
+      <svg width="46" height="46" viewBox="0 0 100 100" fill="none" stroke="${fgOnPrimary}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPath}"/></svg>
+    </div>
+  </div>
+  <section>
+    <h2>التموضع والجمهور</h2>
+    <p><b>التموضع:</b> ${esc(d.positioning || brand.brief?.idea || "")}</p>
+    <p style="margin-top:6px"><b>الجمهور المستهدف:</b> ${esc(d.audience || "")}</p>
+  </section>
+  <div class="grid">
+    <section>
+      <h2>ليه تختارنا؟</h2>
+      <ul>${usps.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>
+    </section>
+    <section>
+      <h2>العرض الحالي</h2>
+      <p><b>${esc(offer?.title || "عرض البداية")}</b></p>
+      <p style="margin-top:4px">${esc(offer?.description || "تواصل معنا اليوم للتفاصيل والأسعار.")}</p>
+    </section>
+  </div>
+  <section>
+    <h2>منظومة الألوان والخطوط</h2>
+    <p style="margin-bottom:8px;font-size:13px">خط العناوين: <b>${esc(d.font_ar)}</b> · الخط الإنجليزي: <b>${esc(d.font_en)}</b> · خط النصوص: <b>IBM Plex Sans Arabic</b></p>
+    ${swRows}
+  </section>
+</body>
+</html>`;
+}
