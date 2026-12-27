@@ -153,5 +153,3 @@ cd backend && . .venv/bin/activate && python -m pytest -q
 | تكلفة الـ AI لكل شركة + حساب هامش الربح | ✅ |
 | Migrations للـ Database | ❌ الجداول بتتعمل بـ `create_all`. ضيفوا Alembic قبل أول عميل حقيقي |
 | تجديد توكنز Meta | ❌ توكن الصفحة طويل العمر، بس محتاجين نتعامل مع إلغاء الصلاحية |
-#   S e e t  
- 
