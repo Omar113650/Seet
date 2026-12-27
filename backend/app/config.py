@@ -85,19 +85,29 @@ class Settings(BaseSettings):
 
     @property
     def effective_database_url(self) -> str:
-        """Prefers real persistent Postgres (DATABASE_URL / Neon / Vercel Postgres env vars) over local SQLite."""
-        candidates = (
+        """Prefers real persistent Postgres (including Vercel Storage prefix vars like STORAGE_DATABASE_URL)."""
+        explicit = (
             self.database_url,
             os.environ.get("DATABASE_URL", ""),
             self.postgres_url,
             os.environ.get("POSTGRES_URL", ""),
+            os.environ.get("STORAGE_DATABASE_URL", ""),
+            os.environ.get("STORAGE_POSTGRES_URL", ""),
             os.environ.get("DATABASE_URL_UNPOOLED", ""),
             os.environ.get("POSTGRES_URL_NON_POOLING", ""),
+            os.environ.get("STORAGE_DATABASE_URL_UNPOOLED", ""),
+            os.environ.get("STORAGE_POSTGRES_URL_NON_POOLING", ""),
         )
-        for raw in candidates:
+        for raw in explicit:
             u = (raw or "").strip()
-            if u and not u.startswith("sqlite"):
+            if u and (u.startswith("postgres://") or u.startswith("postgresql")):
                 return u
+        # Fallback: scan any prefixed Vercel integration key ending in _DATABASE_URL / _POSTGRES_URL
+        for k, v in os.environ.items():
+            if k.endswith(("_DATABASE_URL", "_POSTGRES_URL")) and not k.endswith("_NO_SSL"):
+                u = (v or "").strip()
+                if u.startswith("postgres://") or u.startswith("postgresql"):
+                    return u
         return (self.database_url or "").strip() or "sqlite:///./egbrand.db"
 
     @property
