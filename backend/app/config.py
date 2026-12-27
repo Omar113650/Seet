@@ -85,14 +85,20 @@ class Settings(BaseSettings):
 
     @property
     def effective_database_url(self) -> str:
-        """Prefers real persistent Postgres (DATABASE_URL or Vercel Neon POSTGRES_URL) over local SQLite."""
-        db = (self.database_url or "").strip()
-        pg = (self.postgres_url or "").strip()
-        if db and not db.startswith("sqlite"):
-            return db
-        if pg:
-            return pg
-        return db or "sqlite:///./egbrand.db"
+        """Prefers real persistent Postgres (DATABASE_URL / Neon / Vercel Postgres env vars) over local SQLite."""
+        candidates = (
+            self.database_url,
+            os.environ.get("DATABASE_URL", ""),
+            self.postgres_url,
+            os.environ.get("POSTGRES_URL", ""),
+            os.environ.get("DATABASE_URL_UNPOOLED", ""),
+            os.environ.get("POSTGRES_URL_NON_POOLING", ""),
+        )
+        for raw in candidates:
+            u = (raw or "").strip()
+            if u and not u.startswith("sqlite"):
+                return u
+        return (self.database_url or "").strip() or "sqlite:///./egbrand.db"
 
     @property
     def ai_live(self) -> bool:
