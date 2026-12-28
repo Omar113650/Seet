@@ -3957,6 +3957,244 @@ main > :nth-child(4) { animation-delay: 135ms; }
   .mc-feat-grid { grid-template-columns: 1fr; }
 }
 
+/* ---------- Metricool-Style Ads Manager & Create Campaign Wizard ---------- */
+.ads-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ads-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 2px;
+}
+.ads-acct-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  margin-bottom: 6px;
+}
+.ads-acct-pill:hover { border-color: var(--brand-2); }
+.ads-acct-ic {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #8A069C;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.ads-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ads-search {
+  flex: 1;
+  min-width: 220px;
+  max-width: 460px;
+}
+.ads-table th {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ads-row-title {
+  display: block;
+  font-size: 13.5px;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ads-plat-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(24, 119, 242, 0.14);
+  color: #60A5FA;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ads-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel2);
+  padding: 2px;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.18s, border-color 0.18s;
+}
+.ads-switch span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.18s var(--ease-out), background 0.18s;
+}
+.ads-switch.on {
+  background: var(--brand-grad);
+  border-color: transparent;
+}
+.ads-switch.on span {
+  background: #fff;
+  transform: translateX(-16px);
+}
+.ads-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ads-table-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--panel2);
+}
+
+/* Create Campaign Wizard Modal */
+.ads-wizard {
+  width: min(100%, 820px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--panel-elev);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 32px 72px -18px rgba(0, 0, 0, 0.88);
+  overflow: hidden;
+}
+.ads-wiz-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+}
+.ads-wiz-head h3 { margin: 0; font-size: 17px; white-space: nowrap; }
+.ads-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+.ads-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ads-step.on { color: var(--fg); font-weight: 700; }
+.ads-step.done { color: var(--brand-text); }
+.ads-step i { font-style: normal; opacity: 0.4; }
+.ads-wiz-bar {
+  height: 3px;
+  background: var(--line);
+}
+.ads-wiz-bar i {
+  display: block;
+  height: 100%;
+  background: var(--brand-grad);
+  transition: width 0.25s var(--ease-out);
+}
+.ads-wiz-body {
+  padding: 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ads-wiz-sub {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.ads-provider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line-strong);
+}
+.ads-place-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ads-place-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+.ads-place-card.on {
+  color: var(--fg);
+  border-color: var(--brand-2);
+  background: var(--brand-soft);
+}
+.ads-place-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ads-wiz-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+@media (max-width: 640px) {
+  .ads-place-grid { grid-template-columns: 1fr; }
+  .ads-stepper { display: none; }
+}
+
 /* ---------- Teleprompter (Nymera Mulberry Accents) ---------- */
 .prompter { position: fixed; inset: 0; z-index: 50; background: #070707; color: #F1F1F1; display: flex; flex-direction: column; }
 .prompter-cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
