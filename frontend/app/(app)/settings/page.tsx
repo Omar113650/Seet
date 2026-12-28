@@ -215,8 +215,12 @@ export default function SettingsPage() {
     setMsg("");
     setIgMethodOpen(false);
     if (!status?.meta_configured) {
-      setTab("advanced");
-      setMsg("يلزم إدخال Meta App ID و App Secret مرة واحدة فقط لتفعيل الربط الرسمي بضغطة واحدة.");
+      if (isAdmin) {
+        setTab("advanced");
+        setMsg("يلزم إدخال Meta App ID و App Secret مرة واحدة فقط في إعدادات الأدمن.");
+      } else {
+        setError("ربط Facebook قيد التفعيل حالياً. تواصل مع الدعم أو جرّب لاحقاً.");
+      }
       return;
     }
     setBusy("oauth");
@@ -232,12 +236,12 @@ export default function SettingsPage() {
   async function connectInstagramDirect() {
     setError("");
     setMsg("");
-    setIgMethodOpen(false);
     if (!status?.instagram_direct_configured) {
-      setTab("advanced");
-      setMsg("لتفعيل الربط المباشر بـ Instagram بدون صفحة Facebook، أضف INSTAGRAM_APP_ID و INSTAGRAM_APP_SECRET في إعدادات السيرفر (أو استخدم الربط عبر Facebook — موصى به).");
+      // Never dump end users into developer settings — seamlessly fall back to Facebook Login!
+      await connectMeta();
       return;
     }
+    setIgMethodOpen(false);
     setBusy("oauth");
     try {
       const r = await api<{ url: string }>("/api/social/instagram/login-url");
@@ -328,6 +332,7 @@ export default function SettingsPage() {
   const hasMeta = accounts.some((a) => a.provider === "meta");
   const liveSysCount = integrations.filter((i) => i.mode === "live").length;
   const redirectUri = status?.redirect_uri || "https://seet-api.vercel.app/api/social/meta/callback";
+  const igRedirectUri = status?.instagram_redirect_uri || "https://seet-api.vercel.app/api/social/instagram/callback";
   const apiHost = (() => { try { return new URL(redirectUri).host; } catch { return "seet-api.vercel.app"; } })();
   const appHost = typeof window !== "undefined" ? window.location.host : "seet-app-gamma.vercel.app";
 
@@ -381,17 +386,19 @@ export default function SettingsPage() {
         )}
       </div>
 
-      {/* Minimal 2-Tab Navigation */}
-      <nav className="tabs app-tabs" aria-label="أقسام الربط">
-        <button type="button" className={`tab ${tab === "channels" ? "on" : ""}`} onClick={() => setTab("channels")}>
-          <LinkIcon size={14} />
-          <span>القنوات ({accounts.length}/{ALL_CARDS.length})</span>
-        </button>
-        <button type="button" className={`tab ${tab === "advanced" ? "on" : ""}`} onClick={() => setTab("advanced")}>
-          <ShieldCheckIcon size={14} />
-          <span>{isAdmin ? "إعدادات الربط والنظام" : "ربط متقدم"}</span>
-        </button>
-      </nav>
+      {/* Minimal Tab Navigation (Developer tab visible to admins ONLY) */}
+      {isAdmin && (
+        <nav className="tabs app-tabs" aria-label="أقسام الربط">
+          <button type="button" className={`tab ${tab === "channels" ? "on" : ""}`} onClick={() => setTab("channels")}>
+            <LinkIcon size={14} />
+            <span>القنوات ({accounts.length}/{ALL_CARDS.length})</span>
+          </button>
+          <button type="button" className={`tab ${tab === "advanced" ? "on" : ""}`} onClick={() => setTab("advanced")}>
+            <ShieldCheckIcon size={14} />
+            <span>إعدادات الربط والنظام (أدمن)</span>
+          </button>
+        </nav>
+      )}
 
       {msg && <p className="note" style={{ color: "var(--ok-text)", borderColor: "var(--ok)" }}>{msg}</p>}
       {error && <p className="status err">{error}</p>}
@@ -510,8 +517,8 @@ export default function SettingsPage() {
         </>
       )}
 
-      {/* TAB 2: Advanced / Token Fallback / Admin OAuth Setup */}
-      {tab === "advanced" && (
+      {/* TAB 2: Admin-Only Developer / OAuth Setup (completely hidden from normal users) */}
+      {tab === "advanced" && isAdmin && (
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <section className="panel">
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
@@ -602,6 +609,31 @@ export default function SettingsPage() {
           <section className="panel">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div>
+                <h3>إعداد الربط المباشر بـ Instagram (اختياري)</h3>
+                <p className="small muted">عشان زرار «ربط عبر Instagram» يفتح نافذة تسجيل دخول instagram.com مباشرة من غير صفحة Facebook.</p>
+              </div>
+              <span className={`tag ${status?.instagram_direct_configured ? "ok" : "warn"}`}>
+                {status?.instagram_direct_configured ? "مفعّل" : "غير مضبوط"}
+              </span>
+            </div>
+            <div className="card" style={{ gap: 8 }}>
+              <b className="small">Valid OAuth Redirect URI (Meta → Instagram → API setup with Instagram login)</b>
+              <div className="row" style={{ gap: 8, background: "var(--panel2)", padding: "8px 12px", borderRadius: 10, border: "1px solid var(--line)" }}>
+                <code dir="ltr" style={{ flex: 1, fontSize: 13, overflowX: "auto" }}>{igRedirectUri}</code>
+                <button type="button" className="btn sm" onClick={() => copyVal(igRedirectUri, "ig-uri")}>
+                  {copiedKey === "ig-uri" ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                  <span>{copiedKey === "ig-uri" ? "اتنسخ" : "نسخ"}</span>
+                </button>
+              </div>
+              <p className="small muted" style={{ marginTop: 4 }}>
+                أضف <code dir="ltr">INSTAGRAM_APP_ID</code> و <code dir="ltr">INSTAGRAM_APP_SECRET</code> في Vercel لـ <code dir="ltr">seet-api</code> ثم اعمل Redeploy.
+              </p>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <div>
                 <h3>حالة التكاملات الخارجية</h3>
                 <p className="small muted">متابعة حالة الخدمات المتصلة على السيرفر.</p>
               </div>
@@ -662,7 +694,7 @@ export default function SettingsPage() {
                     disabled={!!busy}
                     onClick={connectInstagramDirect}
                   >
-                    {status?.instagram_direct_configured ? "ربط عبر Instagram" : "تفعيل الربط المباشر"}
+                    {status?.instagram_direct_configured ? "ربط عبر Instagram" : "ربط فوري (عبر Facebook)"}
                   </button>
                 </div>
               </div>
