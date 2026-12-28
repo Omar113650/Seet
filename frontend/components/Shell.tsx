@@ -48,7 +48,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const nav = [
     { href: "/brands", label: "البراندات", icon: <LayersIcon size={15} /> },
     { href: "/settings", label: "ربط السوشيال", icon: <LinkIcon size={15} /> },
-    { href: "/usage", label: "التكلفة والهامش", icon: <ChartIcon size={15} /> },
+    { href: "/usage", label: me.is_admin ? "الاستهلاك والهامش" : "الاستهلاك", icon: <ChartIcon size={15} /> },
   ];
 
   return (

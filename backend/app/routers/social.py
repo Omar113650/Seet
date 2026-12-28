@@ -104,6 +104,7 @@ def status():
     return {
         "live": s.social_live,
         "meta_configured": bool(s.meta_app_id and s.meta_app_secret),
+        "has_env_token": bool(s.meta_page_access_token.strip()),
         "redirect_uri": meta.redirect_uri(),
         "platforms": PLATFORMS,
         "live_platforms": sorted(["facebook", "instagram"]),
@@ -304,6 +305,22 @@ def meta_callback(code: str = "", state: str = "", error: str = "", db: Session 
         return RedirectResponse(f"{front}/settings?meta=error&reason={quote(str(exc)[:140])}")
     save_meta_assets(db, company_id, token, assets, replace_ads=True)
     return RedirectResponse(f"{front}/settings?meta=connected")
+
+
+@router.post("/meta/connect-env")
+def meta_connect_env(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """One-click connect using the server's pre-configured META_PAGE_ACCESS_TOKEN (never exposed to client)."""
+    token = get_settings().meta_page_access_token.strip()
+    if len(token) < 20:
+        raise HTTPException(409, "مفيش META_PAGE_ACCESS_TOKEN مضبوط على السيرفر")
+    try:
+        long_token, assets = meta.assets_from_token(token)
+    except meta.MetaError as exc:
+        raise HTTPException(400, f"Meta رفضت التوكن المحفوظ: {exc}")
+    if not assets["pages"]:
+        raise HTTPException(400, "التوكن المحفوظ مش شايف أي صفحة. اتأكد من صلاحية pages_show_list")
+    saved = save_meta_assets(db, user.company_id, long_token, assets, replace_ads=bool(assets.get("ad_accounts")))
+    return [account_out(a) for a in saved]
 
 
 @router.post("/meta/token")

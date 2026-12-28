@@ -21,6 +21,7 @@ import type { SocialAccount } from "@/lib/types";
 type Status = {
   live: boolean;
   meta_configured: boolean;
+  has_env_token?: boolean;
   redirect_uri?: string;
   platforms: string[];
   live_platforms: string[];
@@ -164,6 +165,13 @@ export default function SettingsPage() {
     });
   }
 
+  const connectEnvToken = () => run("env-token", async () => {
+    const saved = await api<SocialAccount[]>("/api/social/meta/connect-env", { method: "POST" });
+    const labels = saved.map((a) => `${a.platform === "instagram" ? "📸 Instagram" : a.platform === "meta_ads" ? "🎯 Meta Ads" : "📘 Facebook"} (${a.name})`);
+    setMsg(`✅ تم الربط الفوري بنجاح: ${labels.join(" · ")}`);
+    await load();
+  });
+
   const connectMockAll = () => run("all", async () => {
     await api("/api/social/mock/connect-all", { method: "POST" });
     await load();
@@ -289,13 +297,18 @@ export default function SettingsPage() {
                   <PlatformIcon platform="facebook" size={16} />
                   <span>{status?.meta_configured ? "اربط بحساب Facebook الآن" : "تفعيل الربط الرسمي بـ Facebook"}</span>
                 </button>
+                {status?.has_env_token && (
+                  <button className="btn outline-brand" type="button" disabled={!!busy} onClick={connectEnvToken}>
+                    <span>{busy === "env-token" ? "جاري الربط..." : "⚡ ربط فوري بالتوكن المحفوظ"}</span>
+                  </button>
+                )}
                 <button
-                  className="btn outline-brand"
+                  className="btn sm"
                   type="button"
                   disabled={!!busy}
                   onClick={() => setShowQuickToken(!showQuickToken)}
                 >
-                  <span>⚡ ربط سريع بالتوكن</span>
+                  <span>🔑 ربط بتوكن آخر</span>
                 </button>
                 {!status?.live && (
                   <button className="btn sm" type="button" disabled={!!busy} onClick={connectMockAll}>

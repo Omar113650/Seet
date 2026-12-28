@@ -75,6 +75,7 @@ class Settings(BaseSettings):
     meta_graph_version: str = "v23.0"
     meta_redirect_path: str = "/api/social/meta/callback"
     meta_redirect_uri: str = ""  # optional explicit override (e.g. https://seet-api.vercel.app/api/social/meta/callback)
+    meta_page_access_token: str = ""  # optional pre-configured token for 1-click connect without pasting in UI
 
     def export_ai_env(self) -> None:
         """Copies AI keys loaded from .env into os.environ so LiteLLM discovers them automatically."""
