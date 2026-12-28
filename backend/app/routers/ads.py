@@ -75,11 +75,20 @@ def toggle_meta_object(meta_id: str, body: ToggleIn, user: User = Depends(curren
             meta.toggle_campaign_status(meta_id, decrypt(acct.access_token_enc), new_status)
         except meta.MetaError as exc:
             raise HTTPException(502, str(exc))
-    # Keep matching local AdCampaign row in sync if present
+    # Keep matching local AdCampaign row in sync and cascade status to its AdSet + Ad
     local_rows = db.scalars(select(AdCampaign).where(AdCampaign.company_id == user.company_id)).all()
     for row in local_rows:
         ext = row.external_ids or {}
         if ext.get("meta_campaign_id") == meta_id:
+            if acct.provider != "mock":
+                token = decrypt(acct.access_token_enc)
+                for child_key in ("meta_adset_id", "meta_ad_id"):
+                    child_id = ext.get(child_key)
+                    if child_id:
+                        try:
+                            meta.toggle_campaign_status(child_id, token, new_status)
+                        except meta.MetaError:
+                            pass
             row.status = "active" if body.active else "created_paused"
             row.external_ids = {**ext, "meta_status": new_status}
     db.commit()
@@ -182,13 +191,26 @@ def launch(campaign_id: str, user: User = Depends(current_user), db: Session = D
     try:
         plan = c.plan or {}
         aud = plan.get("audience") or {}
+        first_ad = (plan.get("ads") or [{}])[0] or {}
         age_str = str(aud.get("age") or "18-55")
         age_parts = [int(x) for x in age_str.replace("–", "-").split("-") if x.strip().isdigit()]
         age_min = age_parts[0] if len(age_parts) >= 1 else 18
         age_max = age_parts[-1] if len(age_parts) >= 2 else 55
         daily_budget = float(plan.get("daily_budget") or (c.budget / max(1, c.days)))
-        camp_name = str(plan.get("campaign_name") or (plan.get("ads") or [{}])[0].get("headline") or f"Seet · {c.objective}")
+        camp_name = str(plan.get("campaign_name") or first_ad.get("headline") or f"Seet · {c.objective}")
         acct_currency = str((acct.extra or {}).get("currency") or c.currency or "EGP")
+
+        fb_acct = db.scalar(select(SocialAccount).where(
+            SocialAccount.company_id == user.company_id,
+            SocialAccount.platform == "facebook",
+            SocialAccount.provider == "meta",
+        ))
+        ig_acct = db.scalar(select(SocialAccount).where(
+            SocialAccount.company_id == user.company_id,
+            SocialAccount.platform == "instagram",
+            SocialAccount.provider == "meta",
+        ))
+
         created = meta.create_full_paused_campaign(
             acct.external_id,
             decrypt(acct.access_token_enc),
@@ -201,12 +223,23 @@ def launch(campaign_id: str, user: User = Depends(current_user), db: Session = D
             age_max=age_max,
             gender=str(aud.get("gender") or "الكل"),
             placements=plan.get("placements") or {},
+            page_id=fb_acct.external_id if fb_acct else "",
+            instagram_actor_id=ig_acct.external_id if ig_acct else "",
+            ad_name=str(first_ad.get("headline") or camp_name),
+            headline=str(first_ad.get("headline") or camp_name),
+            primary_text=str(first_ad.get("primary_text") or camp_name),
+            target_url=str(plan.get("target_url") or ""),
+            cta=str(first_ad.get("cta") or "اعرف المزيد"),
+            image_data_url=str(plan.get("image_data_url") or ""),
         )
         c.external_ids = {
             "meta_campaign_id": created["campaign_id"],
             "meta_adset_id": created.get("adset_id", ""),
+            "meta_creative_id": created.get("creative_id", ""),
+            "meta_ad_id": created.get("ad_id", ""),
             "meta_status": "PAUSED",
             "adset_warning": created.get("adset_warning", ""),
+            "ad_warning": created.get("ad_warning", ""),
         }
         c.status = "created_paused"
         c.error = ""

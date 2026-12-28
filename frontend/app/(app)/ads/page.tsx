@@ -390,6 +390,8 @@ export default function TopLevelAdsPage() {
     const planPayload: AdPlan = {
       campaign_name: wiz.name || `حملة ${selectedBrand?.name || "Seet"}`,
       daily_budget: wiz.dailyBudget,
+      target_url: wiz.targetUrl,
+      image_data_url: wiz.mediaUrl,
       placements: {
         fb_feed: wiz.fbFeed,
         fb_stories: wiz.fbStories,
@@ -431,13 +433,16 @@ export default function TopLevelAdsPage() {
       });
       if (launchNow) {
         const launched = await api<Campaign>(`/api/ads/campaigns/${created.id}/launch`, { method: "POST" });
-        const warn = launched.external_ids?.adset_warning;
+        const ext = launched.external_ids || {};
+        const warns = [ext.adset_warning, ext.ad_warning].filter(Boolean);
         if (launched.status === "failed") {
           setError(launched.error || "Meta رفضت إنشاء الحملة");
-        } else if (warn) {
-          setMsg(`تم إنشاء الحملة في Meta (موقوفة PAUSED) — ملاحظة على مجموعة الإعلانات: ${warn}`);
+        } else if (ext.meta_ad_id) {
+          setMsg("تم إنشاء الحملة كاملة في Meta (Campaign + Ad Set + الإعلان بالصورة والنص) وهي موقوفة (PAUSED) جاهزة للتشغيل.");
+        } else if (warns.length) {
+          setMsg(`تم إنشاء الحملة في Meta (PAUSED) — ملاحظة: ${warns.join(" · ")}`);
         } else {
-          setMsg("تم إنشاء الحملة ومجموعة الإعلانات بالميزانية والاستهداف في Meta Ads Manager (موقوفة PAUSED).");
+          setMsg("تم إنشاء الحملة ومجموعة الإعلانات في Meta Ads Manager (موقوفة PAUSED).");
         }
       } else {
         setMsg("تم حفظ الحملة كمسودة بنجاح.");
@@ -502,6 +507,13 @@ export default function TopLevelAdsPage() {
   const totalCampCount = (metaData?.campaigns.length || 0) + localOnlyDrafts.length;
   const activeMetaCount = (metaData?.campaigns || []).filter((c) => c.status === "ACTIVE").length;
   const totals = metaData?.totals || { spend: 0, impressions: 0, reach: 0, clicks: 0, conversions: 0, ctr: 0, cpc: 0, cpm: 0 };
+  const numericAdActId = (metaData?.account?.id || adAccount?.external_id || "").replace(/^act_/, "");
+  const metaBillingUrl = numericAdActId
+    ? `https://adsmanager.facebook.com/ads/manager/account_settings/account_billing/?act=${encodeURIComponent(numericAdActId)}`
+    : "https://adsmanager.facebook.com/ads/manager/account_settings/account_billing/";
+  const metaAdsMgrUrl = numericAdActId
+    ? `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(numericAdActId)}`
+    : "https://adsmanager.facebook.com/adsmanager/manage/campaigns";
 
   return (
     <div className="brands-page">
@@ -515,6 +527,11 @@ export default function TopLevelAdsPage() {
           </p>
         </div>
         <div className="brands-hero-actions">
+          {adAccount && (
+            <a href={metaBillingUrl} target="_blank" rel="noreferrer" className="btn sm">
+              <span>إعدادات الدفع في Meta</span>
+            </a>
+          )}
           <Link href="/settings" className="btn sm outline-brand">
             <LinkIcon size={14} />
             <span>{adAccount ? `${adAccount.name} (${cur})` : "ربط Meta Ads"}</span>
@@ -721,7 +738,14 @@ export default function TopLevelAdsPage() {
               <ShieldCheckIcon size={14} />
               <span>كل الحملات الجديدة بتنزل موقوفة (PAUSED) لحماية ميزانيتك — ويمكنك تشغيل أو إيقاف أي حملة من الجدول مباشرة.</span>
             </span>
-            <span className="small muted">{filteredMetaCamps.length + filteredDrafts.length} حملة</span>
+            <div className="row" style={{ gap: 12 }}>
+              {adAccount && (
+                <a href={metaAdsMgrUrl} target="_blank" rel="noreferrer" className="small" style={{ color: "var(--brand-text)", fontWeight: 600 }}>
+                  فتح في Meta Ads Manager
+                </a>
+              )}
+              <span className="small muted">{filteredMetaCamps.length + filteredDrafts.length} حملة</span>
+            </div>
           </div>
         </section>
       )}

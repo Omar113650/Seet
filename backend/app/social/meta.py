@@ -232,6 +232,18 @@ OPT_GOAL_MAP = {
     "OUTCOME_SALES": "LINK_CLICKS",
 }
 
+CTA_MAP = {
+    "اعرف المزيد": "LEARN_MORE",
+    "اطلب الآن": "ORDER_NOW",
+    "تواصل عبر واتساب": "LEARN_MORE",
+    "سجّل الآن": "SIGN_UP",
+    "تسوّق الآن": "SHOP_NOW",
+    "LEARN_MORE": "LEARN_MORE",
+    "ORDER_NOW": "ORDER_NOW",
+    "SHOP_NOW": "SHOP_NOW",
+    "SIGN_UP": "SIGN_UP",
+}
+
 ZERO_DECIMAL_CURRENCIES = {"JPY", "KRW", "VND", "CLP", "ISK", "TWD", "HUF", "IDR"}
 
 LOCATION_TO_COUNTRY = {
@@ -344,15 +356,23 @@ def create_full_paused_campaign(
     age_max: int = 55,
     gender: str = "الكل",
     placements: dict | None = None,
+    page_id: str = "",
+    instagram_actor_id: str = "",
+    ad_name: str = "",
+    headline: str = "",
+    primary_text: str = "",
+    target_url: str = "",
+    cta: str = "اعرف المزيد",
+    image_data_url: str = "",
 ) -> dict:
-    """Creates a PAUSED Meta Campaign + real PAUSED Ad Set with exact budget and targeting."""
+    """Creates a full 3-layer PAUSED Meta Campaign -> Ad Set -> Ad Image + Ad Creative + Ad."""
     import json
 
     act = ad_account_id if ad_account_id.startswith("act_") else f"act_{ad_account_id}"
     meta_obj = OBJECTIVE_MAP.get(objective, "OUTCOME_TRAFFIC")
     clean_name = _clean_meta_name(name)
 
-    with httpx.Client(timeout=30) as c:
+    with httpx.Client(timeout=45) as c:
         camp = _check(c.post(f"{_graph()}/{act}/campaigns", data={
             "name": clean_name,
             "objective": meta_obj,
@@ -415,10 +435,82 @@ def create_full_paused_campaign(
         except MetaError as exc:
             adset_warning = str(exc)
 
+        image_hash = ""
+        creative_id = ""
+        ad_id = ""
+        ad_warning = ""
+
+        if adset_id and page_id:
+            try:
+                # 1. Upload ad image if user picked one in Design step
+                if image_data_url and "," in image_data_url and image_data_url.startswith("data:image/"):
+                    b64 = image_data_url.split(",", 1)[1].strip()
+                    if b64:
+                        img_res = _check(c.post(f"{_graph()}/{act}/adimages", data={
+                            "bytes": b64,
+                            "access_token": token,
+                        }))
+                        images_map = img_res.get("images") or {}
+                        first_img = next(iter(images_map.values()), {}) if isinstance(images_map, dict) else {}
+                        image_hash = str(first_img.get("hash") or "")
+
+                # 2. Build Object Story Spec + Ad Creative
+                link = (target_url or "").strip()
+                if link and not link.startswith(("http://", "https://")):
+                    link = f"https://{link}"
+                if not link:
+                    link = f"https://www.facebook.com/{page_id}"
+
+                cta_type = CTA_MAP.get(cta, "LEARN_MORE")
+                link_data: dict = {
+                    "link": link,
+                    "message": _clean_meta_name(primary_text or clean_name)[:1000],
+                    "name": _clean_meta_name(headline or ad_name or clean_name)[:255],
+                    "call_to_action": {
+                        "type": cta_type,
+                        "value": {"link": link},
+                    },
+                }
+                if image_hash:
+                    link_data["image_hash"] = image_hash
+
+                story_spec: dict = {
+                    "page_id": page_id,
+                    "link_data": link_data,
+                }
+                if instagram_actor_id:
+                    story_spec["instagram_user_id"] = instagram_actor_id
+
+                cr_res = _check(c.post(f"{_graph()}/{act}/adcreatives", data={
+                    "name": _clean_meta_name(f"{clean_name} - Creative"),
+                    "object_story_spec": json.dumps(story_spec),
+                    "access_token": token,
+                }))
+                creative_id = str(cr_res.get("id") or "")
+
+                # 3. Create the PAUSED Ad attached to the Ad Set + Creative
+                if creative_id:
+                    ad_res = _check(c.post(f"{_graph()}/{act}/ads", data={
+                        "name": _clean_meta_name(ad_name or f"{clean_name} - Ad"),
+                        "adset_id": adset_id,
+                        "creative": json.dumps({"creative_id": creative_id}),
+                        "status": "PAUSED",
+                        "access_token": token,
+                    }))
+                    ad_id = str(ad_res.get("id") or "")
+            except MetaError as exc:
+                ad_warning = str(exc)
+        elif adset_id and not page_id:
+            ad_warning = "اربط صفحة Facebook من «ربط السوشيال» عشان ننشئ الإعلان (Ad Creative) تلقائياً."
+
     return {
         "campaign_id": campaign_id,
         "adset_id": adset_id,
+        "creative_id": creative_id,
+        "ad_id": ad_id,
+        "image_hash": image_hash,
         "adset_warning": adset_warning,
+        "ad_warning": ad_warning,
         "objective": meta_obj,
         "countries": countries,
     }

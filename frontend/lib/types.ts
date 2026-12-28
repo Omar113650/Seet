@@ -196,6 +196,8 @@ export type SocialAccount = { id: string; provider: string; platform: string; na
 export type AdPlan = {
   campaign_name?: string;
   daily_budget?: number;
+  target_url?: string;
+  image_data_url?: string;
   placements?: Record<string, boolean>;
   objective: string;
   budget: number;
