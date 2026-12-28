@@ -3755,6 +3755,208 @@ main > :nth-child(4) { animation-delay: 135ms; }
   .sc-method-grid { grid-template-columns: 1fr; }
 }
 
+/* ---------- Metricool-Style Channel Sidebar & Preview Layout ---------- */
+.mc-layout {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.mc-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  position: sticky;
+  top: 76px;
+}
+.mc-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+.mc-rail-item:hover {
+  color: var(--fg);
+  background: rgba(241, 241, 241, 0.045);
+}
+.mc-rail-item.on {
+  color: var(--fg);
+  background: var(--panel-elev);
+  border-color: var(--line-strong);
+}
+.mc-rail-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.mc-rail-ic.summary {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.mc-rail-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-rail-plus {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
+}
+.mc-rail-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.mc-rail-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.mc-rail-soon {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.mc-rail-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 6px 4px;
+}
+.mc-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.mc-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mc-top-row h1 { margin: 0; }
+.mc-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--panel-elev) 82%, var(--brand) 12%) 0%, var(--panel) 100%);
+  border: 1px solid var(--line-strong);
+}
+.mc-banner.connected {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.mc-banner h2 { margin: 0 0 4px; font-size: 19px; }
+.mc-feat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.mc-feat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.mc-feat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mc-feat-head h3 { margin: 0; font-size: 15.5px; }
+.mc-feat-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.mc-feat-preview {
+  margin-top: auto;
+  padding: 14px;
+  border-radius: 13px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-feat-metric {
+  font-family: var(--f-head);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.mc-feat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+.mc-feat-bars span {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--brand-grad);
+  opacity: 0.72;
+}
+@media (max-width: 900px) {
+  .mc-layout { grid-template-columns: 1fr; }
+  .mc-sidebar {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .mc-rail-item { width: auto; flex: none; }
+  .mc-rail-divider { display: none; }
+  .mc-feat-grid { grid-template-columns: 1fr; }
+}
+
 /* ---------- Teleprompter (Nymera Mulberry Accents) ---------- */
 .prompter { position: fixed; inset: 0; z-index: 50; background: #070707; color: #F1F1F1; display: flex; flex-direction: column; }
 .prompter-cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
