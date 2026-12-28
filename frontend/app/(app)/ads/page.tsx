@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -22,9 +22,18 @@ import { AD_OBJECTIVES, MARKETS } from "@/lib/catalog";
 import type { AdPlan, Brand, Campaign, Job, SocialAccount } from "@/lib/types";
 
 type AdsTab = "campaigns" | "groups" | "ads" | "roas";
-type WizardStep = 0 | 1 | 2 | 3 | 4 | 5;
+type WizardStep = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-const STEPS = ["الإعدادات", "الموقع", "الجمهور", "التصميم", "الميزانية", "الملخص"] as const;
+const STEPS = [
+  "الإعدادات",
+  "الموقع",
+  "التقسيم",
+  "الجمهور",
+  "التصميم",
+  "الميزانية",
+  "الملخص",
+] as const;
+
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 const fmtDec = (n: number) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -36,16 +45,20 @@ const CAMPAIGN_STATUS: Record<string, [string, string]> = {
   failed: ["فشلت", "bad"],
 };
 
-const MARKET_LOCATIONS: Record<string, string[]> = {
-  EG: ["مصر بالكامل", "القاهرة", "الجيزة", "الإسكندرية", "المنصورة", "طنطا", "الدلتا"],
-  SA: ["السعودية بالكامل", "الرياض", "جدة", "الدمام", "مكة", "المدينة"],
-  AE: ["الإمارات بالكامل", "دبي", "أبوظبي", "الشارقة", "عجمان"],
-};
+const ALL_LOCATIONS = [
+  "مصر", "القاهرة", "الجيزة", "الإسكندرية", "المنصورة", "طنطا", "الدلتا", "الصعيد",
+  "السعودية", "الرياض", "جدة", "الدمام", "مكة", "المدينة",
+  "الإمارات", "دبي", "أبوظبي", "الشارقة", "عجمان",
+  "الكويت", "قطر", "البحرين", "الأردن",
+];
 
+const AGE_BUCKETS = ["18–24", "25–34", "35–44", "45–54", "55–65", "65+"];
+const LANGUAGES = ["العربية", "الإنجليزية", "الفرنسية", "الألمانية", "التركية", "أخرى"];
 const DEFAULT_INTERESTS = ["تسوق أونلاين", "ريادة الأعمال", "عروض وخصومات", "أسلوب حياة", "تقنية", "عناية وجمال"];
 const CTAS = ["اعرف المزيد", "اطلب الآن", "تواصل عبر واتساب", "سجّل الآن", "تسوّق الآن"];
 
 export default function TopLevelAdsPage() {
+  const fileRef = useRef<HTMLInputElement>(null);
   const [brands, setBrands] = useState<Brand[] | null>(null);
   const [brandFilter, setBrandFilter] = useState("all");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -57,25 +70,34 @@ export default function TopLevelAdsPage() {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
 
-  // Wizard state
+  // Metricool 7-step Wizard state
   const [wizardOpen, setWizardOpen] = useState(false);
   const [step, setStep] = useState<WizardStep>(0);
   const [wizBrandId, setWizBrandId] = useState("");
+  const [locSelect, setLocSelect] = useState("مصر");
+  const [previewNet, setPreviewNet] = useState<"facebook" | "instagram">("facebook");
+  const [previewFmt, setPreviewFmt] = useState<"feed" | "stories">("feed");
+
   const [wiz, setWiz] = useState({
     name: "",
     targetUrl: "",
     metaEnabled: true,
     objective: AD_OBJECTIVES[0],
-    placements: ["Facebook", "Instagram"] as string[],
-    locations: ["مصر بالكامل"] as string[],
-    ageMin: 20,
-    ageMax: 45,
+    fbFeed: true,
+    fbStories: true,
+    igFeed: true,
+    igStories: false,
+    locations: ["مصر"] as string[],
     gender: "الكل",
+    ageBuckets: ["18–24", "25–34", "35–44"] as string[],
+    language: "العربية",
     interests: DEFAULT_INTERESTS.slice(0, 3) as string[],
     interestInput: "",
-    headline: "",
-    primaryText: "",
+    adName: "",
+    businessName: "",
+    description: "",
     cta: CTAS[0],
+    mediaUrl: "",
     dailyBudget: 300,
     days: 14,
   });
@@ -110,6 +132,17 @@ export default function TopLevelAdsPage() {
   const cur = MARKETS[market]?.cur || "EGP";
   const totalBudget = wiz.dailyBudget * Math.max(1, wiz.days);
 
+  const selectedPlacements = [
+    ...(wiz.fbFeed || wiz.fbStories ? ["Facebook"] : []),
+    ...(wiz.igFeed || wiz.igStories ? ["Instagram"] : []),
+  ];
+
+  const ageRangeLabel = () => {
+    if (!wiz.ageBuckets.length) return "18-65";
+    const nums = wiz.ageBuckets.flatMap((b) => b.replace("+", "–65").split("–").map(Number));
+    return `${Math.min(...nums)}-${Math.max(...nums)}`;
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return campaigns.filter((c) => {
@@ -137,13 +170,17 @@ export default function TopLevelAdsPage() {
     }
     const targetB = brandFilter !== "all" ? brandMap[brandFilter] : brands[0];
     const bMarket = targetB?.brief.market || "EG";
+    const defLoc = bMarket === "SA" ? "السعودية" : bMarket === "AE" ? "الإمارات" : "مصر";
     setWizBrandId(targetB?.id || brands[0].id);
     setWiz((prev) => ({
       ...prev,
-      name: `حملة ${targetB?.name || "جديدة"} — ${prev.objective}`,
-      locations: [MARKET_LOCATIONS[bMarket]?.[0] || "مصر بالكامل"],
+      name: `حملة ${targetB?.name || "جديدة"}`,
+      businessName: targetB?.name || "",
+      adName: `إعلان ${targetB?.name || "1"}`,
+      locations: [defLoc],
       dailyBudget: bMarket === "SA" ? 100 : 300,
     }));
+    setLocSelect(defLoc);
     setStep(0);
     setError("");
     setMsg("");
@@ -154,10 +191,22 @@ export default function TopLevelAdsPage() {
     return arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val];
   }
 
+  function addLocation(loc: string) {
+    if (!loc || wiz.locations.includes(loc)) return;
+    setWiz((p) => ({ ...p, locations: [...p.locations, loc] }));
+  }
+
   function addInterest() {
     const v = wiz.interestInput.trim();
     if (!v || wiz.interests.includes(v)) return;
     setWiz({ ...wiz, interests: [...wiz.interests, v], interestInput: "" });
+  }
+
+  function onPickMedia(file: File | undefined) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setWiz((p) => ({ ...p, mediaUrl: String(reader.result || "") }));
+    reader.readAsDataURL(file);
   }
 
   async function generateWithAi() {
@@ -171,7 +220,7 @@ export default function TopLevelAdsPage() {
             objective: wiz.objective,
             budget: totalBudget,
             days: wiz.days,
-            platforms: wiz.placements.length ? wiz.placements : ["Facebook", "Instagram"],
+            platforms: selectedPlacements.length ? selectedPlacements : ["Facebook", "Instagram"],
           },
         }),
       );
@@ -180,16 +229,15 @@ export default function TopLevelAdsPage() {
         const firstAd = plan.ads?.[0];
         setWiz((prev) => ({
           ...prev,
-          headline: firstAd?.headline || prev.headline,
-          primaryText: firstAd?.primary_text || prev.primaryText,
+          adName: firstAd?.headline || prev.adName,
+          description: firstAd?.primary_text || prev.description,
           cta: firstAd?.cta || prev.cta,
           interests: plan.audience?.interests?.length ? plan.audience.interests : prev.interests,
-          locations: plan.audience?.locations?.length ? plan.audience.locations : prev.locations,
         }));
-        setMsg("تم توليد نصوص الإعلان والجمهور بالذكاء الاصطناعي.");
+        setMsg("تم توليد نص الإعلان والجمهور بالذكاء الاصطناعي.");
       }
     } catch (e: any) {
-      setError(e.message || "تعذّر توليد الخطة بالـ AI");
+      setError(e.message || "تعذّر توليد الإعلان بالـ AI");
     } finally {
       setBusy("");
     }
@@ -199,7 +247,7 @@ export default function TopLevelAdsPage() {
     if (!selectedBrand) return;
     setBusy(launchNow ? "launch-new" : "save-new");
     setError("");
-    const activePlatforms = wiz.placements.length ? wiz.placements : ["Facebook", "Instagram"];
+    const activePlatforms = selectedPlacements.length ? selectedPlacements : ["Facebook", "Instagram"];
     const pct = Math.round(100 / activePlatforms.length);
     const planPayload: AdPlan = {
       objective: wiz.objective,
@@ -207,7 +255,7 @@ export default function TopLevelAdsPage() {
       days: wiz.days,
       currency: cur,
       audience: {
-        age: `${wiz.ageMin}-${wiz.ageMax}`,
+        age: ageRangeLabel(),
         gender: wiz.gender,
         locations: wiz.locations,
         interests: wiz.interests,
@@ -222,8 +270,8 @@ export default function TopLevelAdsPage() {
       ads: [
         {
           platform: activePlatforms[0],
-          headline: wiz.headline || wiz.name || `${selectedBrand.name} — ${wiz.objective}`,
-          primary_text: wiz.primaryText || `${selectedBrand.dna?.tagline_ar || selectedBrand.brief.idea}${wiz.targetUrl ? `\n${wiz.targetUrl}` : ""}`,
+          headline: wiz.adName || wiz.name || `${selectedBrand.name} — ${wiz.objective}`,
+          primary_text: wiz.description || `${selectedBrand.dna?.tagline_ar || selectedBrand.brief.idea}${wiz.targetUrl ? `\n${wiz.targetUrl}` : ""}`,
           cta: wiz.cta || CTAS[0],
         },
       ],
@@ -294,13 +342,13 @@ export default function TopLevelAdsPage() {
 
   return (
     <div className="brands-page">
-      {/* Unified Executive Hero (matches /brands, /settings, /usage) */}
+      {/* Unified Executive Hero */}
       <section className="brands-hero">
         <div className="brands-hero-copy">
           <p className="eyebrow">مدير الإعلانات</p>
           <h1>الحملات الإعلانية</h1>
           <p className="muted">
-            أنشئ حملاتك الإعلانية لجميع برانداتك وارفعها مباشرة إلى Meta Ads Manager وهي موقوفة (PAUSED) لحماية ميزانيتك.
+            أنشئ حملاتك الإعلانية في 7 خطوات كاملة وارفعها مباشرة إلى Meta Ads Manager وهي موقوفة (PAUSED) لحماية ميزانيتك.
           </p>
         </div>
         <div className="brands-hero-actions">
@@ -356,12 +404,7 @@ export default function TopLevelAdsPage() {
         </nav>
 
         {brands && brands.length > 0 && (
-          <select
-            value={brandFilter}
-            onChange={(e) => setBrandFilter(e.target.value)}
-            aria-label="تصفية حسب البراند"
-            style={{ width: 190, marginBottom: 6 }}
-          >
+          <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} aria-label="تصفية حسب البراند" style={{ width: 190, marginBottom: 6 }}>
             <option value="all">كل البراندات ({brands.length})</option>
             {brands.map((b) => <option key={b.id} value={b.id}>{b.name || "براند"}</option>)}
           </select>
@@ -372,13 +415,7 @@ export default function TopLevelAdsPage() {
         <div className="ads-toolbar">
           <div className="brands-search ads-search">
             <span className="brands-search-ic"><SearchIcon size={15} /></span>
-            <input
-              type="text"
-              placeholder="ابحث باسم الحملة أو البراند أو الهدف..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="بحث في الحملات"
-            />
+            <input type="text" placeholder="ابحث باسم الحملة أو البراند أو الهدف..." value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث في الحملات" />
           </div>
           <button type="button" className="btn sm" disabled={!!busy} onClick={refreshAllInsights}>
             <RefreshIcon size={14} />
@@ -395,11 +432,8 @@ export default function TopLevelAdsPage() {
           {filtered.length === 0 ? (
             <div className="empty" style={{ padding: 48 }}>
               <h3>لسه مفيش حملات إعلانية</h3>
-              <p className="small muted">اضغط «إنشاء حملة» وابني أول حملة في 6 خطوات سريعة (بتنزل موقوفة PAUSED).</p>
-              <button type="button" className="btn primary sm" onClick={openWizard}>
-                <PlusIcon size={15} />
-                <span>إنشاء أول حملة</span>
-              </button>
+              <p className="small muted">اضغط «إنشاء حملة» وابني أول حملة في 7 خطوات كاملة (بتنزل موقوفة PAUSED).</p>
+              <button type="button" className="btn primary sm" onClick={openWizard}><PlusIcon size={15} /><span>إنشاء أول حملة</span></button>
             </div>
           ) : (
             <div className="tbl">
@@ -431,16 +465,7 @@ export default function TopLevelAdsPage() {
                       <tr key={c.id}>
                         <td style={{ minWidth: 240 }}>
                           <div className="row" style={{ gap: 10, flexWrap: "nowrap", alignItems: "center" }}>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={isActive}
-                              disabled={!isMetaLive || busy === `tgl-${c.id}`}
-                              className={`ads-switch ${isActive ? "on" : ""}`}
-                              onClick={() => isMetaLive && toggle(c.id, !isActive)}
-                            >
-                              <span />
-                            </button>
+                            <button type="button" role="switch" aria-checked={isActive} disabled={!isMetaLive || busy === `tgl-${c.id}`} className={`ads-switch ${isActive ? "on" : ""}`} onClick={() => isMetaLive && toggle(c.id, !isActive)}><span /></button>
                             <div style={{ minWidth: 0 }}>
                               <b className="ads-row-title">{tab === "groups" ? `${title} — ${c.platforms.join(" + ")}` : title}</b>
                               <p className="small muted">{bName ? `${bName} · ` : ""}{c.objective} · {c.days} يوم</p>
@@ -458,15 +483,11 @@ export default function TopLevelAdsPage() {
                         <td style={{ whiteSpace: "nowrap" }}>
                           <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                             {!isMetaLive ? (
-                              <button className="btn sm primary" type="button" disabled={!!busy} onClick={() => launch(c.id)}>
-                                {busy === `launch-${c.id}` ? "..." : "رفع لـ Meta"}
-                              </button>
+                              <button className="btn sm primary" type="button" disabled={!!busy} onClick={() => launch(c.id)}>{busy === `launch-${c.id}` ? "..." : "رفع لـ Meta"}</button>
                             ) : (
                               <button className="btn sm" type="button" disabled={!!busy} onClick={() => loadInsights(c.id)}>النتائج</button>
                             )}
-                            <button className="brand-del-btn" type="button" disabled={!!busy} onClick={() => remove(c.id)} aria-label="حذف">
-                              <TrashIcon size={15} />
-                            </button>
+                            <button className="brand-del-btn" type="button" disabled={!!busy} onClick={() => remove(c.id)} aria-label="حذف"><TrashIcon size={15} /></button>
                           </div>
                         </td>
                       </tr>
@@ -477,10 +498,7 @@ export default function TopLevelAdsPage() {
             </div>
           )}
           <div className="ads-table-foot">
-            <span className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <ShieldCheckIcon size={14} />
-              <span>كل الحملات بتنزل موقوفة (PAUSED) لحماية ميزانيتك.</span>
-            </span>
+            <span className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><ShieldCheckIcon size={14} /><span>كل الحملات بتنزل موقوفة (PAUSED) لحماية ميزانيتك.</span></span>
             <span className="small muted">{filtered.length} من {campaigns.length}</span>
           </div>
         </section>
@@ -512,9 +530,7 @@ export default function TopLevelAdsPage() {
               <h2>حاسبة العائد الإعلاني المتوقع (ROAS)</h2>
               <p className="small muted">قدّر المشاهدات والطلبات والعائد قبل ما تصرف أي ميزانية.</p>
             </div>
-            <span className={`tag ${estRoas >= 3 ? "ok" : estRoas >= 1.5 ? "gold" : "bad"}`} dir="ltr" style={{ fontSize: 14, padding: "6px 14px" }}>
-              ROAS {estRoas.toFixed(2)}x
-            </span>
+            <span className={`tag ${estRoas >= 3 ? "ok" : estRoas >= 1.5 ? "gold" : "bad"}`} dir="ltr" style={{ fontSize: 14, padding: "6px 14px" }}>ROAS {estRoas.toFixed(2)}x</span>
           </div>
           <div className="grid3">
             <label className="f">الميزانية ({cur})<input type="number" min={100} step={50} value={roasCfg.budget} onChange={(e) => setRoasCfg({ ...roasCfg, budget: Number(e.target.value) })} /></label>
@@ -532,32 +548,26 @@ export default function TopLevelAdsPage() {
         </section>
       )}
 
-      {/* Metricool 6-Step Create Campaign Wizard Modal */}
+      {/* Full Metricool 7-Step Create Campaign Wizard */}
       {wizardOpen && (
         <div className="sc-picker-backdrop" role="dialog" aria-modal="true" aria-label="إنشاء حملة إعلانية" onClick={() => setWizardOpen(false)}>
-          <div className="ads-wizard" onClick={(e) => e.stopPropagation()}>
+          <div className="ads-wizard" style={{ width: "min(100%, 920px)" }} onClick={(e) => e.stopPropagation()}>
             <div className="ads-wiz-head">
               <h3>إنشاء حملة</h3>
               <div className="ads-stepper" role="tablist">
                 {STEPS.map((sLabel, idx) => (
-                  <button
-                    key={sLabel}
-                    type="button"
-                    className={`ads-step ${step === idx ? "on" : idx < step ? "done" : ""}`}
-                    onClick={() => setStep(idx as WizardStep)}
-                  >
+                  <button key={sLabel} type="button" className={`ads-step ${step === idx ? "on" : idx < step ? "done" : ""}`} onClick={() => setStep(idx as WizardStep)}>
                     <span>{sLabel}</span>
                     {idx < STEPS.length - 1 && <i aria-hidden="true">›</i>}
                   </button>
                 ))}
               </div>
-              <button type="button" className="brand-del-btn" onClick={() => setWizardOpen(false)} aria-label="إغلاق">
-                <CloseIcon size={16} />
-              </button>
+              <button type="button" className="brand-del-btn" onClick={() => setWizardOpen(false)} aria-label="إغلاق"><CloseIcon size={16} /></button>
             </div>
             <div className="ads-wiz-bar"><i style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
 
             <div className="ads-wiz-body">
+              {/* STEP 0: CONFIGURATION (exact Metricool layout) */}
               {step === 0 && (
                 <>
                   {brands && brands.length > 1 && (
@@ -569,113 +579,227 @@ export default function TopLevelAdsPage() {
                   )}
                   <div className="grid2">
                     <label className="f">اسم الحملة *
-                      <input type="text" value={wiz.name} onChange={(e) => setWiz({ ...wiz, name: e.target.value })} />
+                      <input type="text" value={wiz.name} onChange={(e) => setWiz({ ...wiz, name: e.target.value })} placeholder="مثلاً: حملة إطلاق الصيف" />
                     </label>
-                    <label className="f">رابط الهبوط / واتساب (Target URL)
+                    <label className="f">الرابط المستهدف (Target URL) *
                       <input type="text" dir="ltr" value={wiz.targetUrl} onChange={(e) => setWiz({ ...wiz, targetUrl: e.target.value })} placeholder="https://yourbrand.com" />
                     </label>
                   </div>
-                  <div className="ads-provider-row">
-                    <div className="row" style={{ gap: 10 }}>
-                      <span className="ads-plat-badge"><PlatformIcon platform="meta_ads" size={16} /></span>
-                      <div>
-                        <b>Meta Ads</b>
-                        <p className="small muted">{adAccount ? `مربوط: ${adAccount.name}` : "اربط حساب الإعلانات من «ربط السوشيال»"}</p>
+
+                  <div>
+                    <h4 className="ads-wiz-sub">المزود والهدف (Provider & Objective)</h4>
+                    <div className="ads-provider-row">
+                      <div className="row" style={{ gap: 10 }}>
+                        <span className="ads-plat-badge"><PlatformIcon platform="meta_ads" size={16} /></span>
+                        <div>
+                          <b>Meta Ads</b>
+                          <p className="small muted">{adAccount ? `مربوط: ${adAccount.name}` : "اربط حساب الإعلانات من «ربط السوشيال»"}</p>
+                        </div>
+                      </div>
+                      <button type="button" role="switch" aria-checked={wiz.metaEnabled} className={`ads-switch ${wiz.metaEnabled ? "on" : ""}`} onClick={() => setWiz({ ...wiz, metaEnabled: !wiz.metaEnabled })}><span /></button>
+                    </div>
+                    {wiz.metaEnabled && (
+                      <label className="f" style={{ marginTop: 10 }}>الهدف
+                        <select value={wiz.objective} onChange={(e) => setWiz({ ...wiz, objective: e.target.value })}>
+                          {AD_OBJECTIVES.map((o) => <option key={o}>{o}</option>)}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4 className="ads-wiz-sub">مكان ظهور الإعلان (Ad location)</h4>
+                    <div className="ads-place-grid">
+                      {/* Facebook Card with Feed/Stories checkboxes */}
+                      <div className={`ads-loc-card ${wiz.fbFeed || wiz.fbStories ? "on" : ""}`}>
+                        <div className="ads-loc-head">
+                          <span className="ads-place-ic" style={{ background: "#1877F2" }}><PlatformIcon platform="facebook" size={14} /></span>
+                          <b>Facebook</b>
+                        </div>
+                        <div className="ads-loc-checks">
+                          <label><input type="checkbox" checked={wiz.fbFeed} onChange={(e) => setWiz({ ...wiz, fbFeed: e.target.checked })} /> Feed</label>
+                          <label><input type="checkbox" checked={wiz.fbStories} onChange={(e) => setWiz({ ...wiz, fbStories: e.target.checked })} /> Stories</label>
+                        </div>
+                      </div>
+                      {/* Instagram Card with Feed/Stories checkboxes */}
+                      <div className={`ads-loc-card ${wiz.igFeed || wiz.igStories ? "on" : ""}`}>
+                        <div className="ads-loc-head">
+                          <span className="ads-place-ic" style={{ background: "#E1306C" }}><PlatformIcon platform="instagram" size={14} /></span>
+                          <b>Instagram</b>
+                        </div>
+                        <div className="ads-loc-checks">
+                          <label><input type="checkbox" checked={wiz.igFeed} onChange={(e) => setWiz({ ...wiz, igFeed: e.target.checked })} /> Feed</label>
+                          <label><input type="checkbox" checked={wiz.igStories} onChange={(e) => setWiz({ ...wiz, igStories: e.target.checked })} /> Stories</label>
+                        </div>
+                      </div>
+                      {/* Google Ads placeholder */}
+                      <div className="ads-loc-card disabled">
+                        <div className="ads-loc-head">
+                          <b className="muted">Google Ads</b>
+                          <span className="tag" style={{ fontSize: 10 }}>قريباً</span>
+                        </div>
+                        <p className="small muted" style={{ margin: 0 }}>Search · YouTube</p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={wiz.metaEnabled}
-                      className={`ads-switch ${wiz.metaEnabled ? "on" : ""}`}
-                      onClick={() => setWiz({ ...wiz, metaEnabled: !wiz.metaEnabled })}
-                    >
-                      <span />
-                    </button>
                   </div>
-                  <label className="f">هدف الحملة
-                    <select value={wiz.objective} onChange={(e) => setWiz({ ...wiz, objective: e.target.value })}>
-                      {AD_OBJECTIVES.map((o) => <option key={o}>{o}</option>)}
-                    </select>
-                  </label>
-                  <div>
-                    <h4 className="ads-wiz-sub">مكان ظهور الإعلان</h4>
-                    <div className="ads-place-grid">
-                      {[
-                        { id: "Facebook", color: "#1877F2", icon: "facebook" },
-                        { id: "Instagram", color: "#E1306C", icon: "instagram" },
-                        { id: "Messenger", color: "#0084FF", icon: "facebook" },
-                      ].map((pl) => {
-                        const on = wiz.placements.includes(pl.id);
-                        return (
-                          <button
-                            key={pl.id}
-                            type="button"
-                            className={`ads-place-card ${on ? "on" : ""}`}
-                            onClick={() => setWiz({ ...wiz, placements: toggleArr(wiz.placements, pl.id) })}
-                          >
-                            <span className="ads-place-ic" style={{ background: pl.color }}>
-                              <PlatformIcon platform={pl.icon} size={15} />
-                            </span>
-                            <b>{pl.id}</b>
-                            {on && <CheckIcon size={14} />}
-                          </button>
-                        );
-                      })}
+                </>
+              )}
+
+              {/* STEP 1: LOCATION (exact dropdown + removable chips) */}
+              {step === 1 && (
+                <div className="grid2" style={{ alignItems: "start" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <label className="f">الموقع (Location)
+                      <div className="row" style={{ gap: 8 }}>
+                        <select value={locSelect} onChange={(e) => { setLocSelect(e.target.value); addLocation(e.target.value); }} style={{ flex: 1 }}>
+                          {ALL_LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
+                        </select>
+                        <button type="button" className="btn sm primary" onClick={() => addLocation(locSelect)}>إضافة</button>
+                      </div>
+                    </label>
+                    <div className="row" style={{ gap: 8 }}>
+                      {wiz.locations.map((loc) => (
+                        <button key={loc} type="button" className="chip" aria-pressed="true" onClick={() => setWiz({ ...wiz, locations: wiz.locations.filter((x) => x !== loc) })}>
+                          <span>{loc}</span> ×
+                        </button>
+                      ))}
                     </div>
                   </div>
-                </>
-              )}
-
-              {step === 1 && (
-                <>
-                  <h4 className="ads-wiz-sub">اختر المناطق والمدن المستهدفة</h4>
-                  <div className="row" style={{ gap: 8 }}>
-                    {(MARKET_LOCATIONS[market] || MARKET_LOCATIONS.EG).map((loc) => (
-                      <button key={loc} type="button" className="chip" aria-pressed={wiz.locations.includes(loc)} onClick={() => setWiz({ ...wiz, locations: toggleArr(wiz.locations, loc) })}>{loc}</button>
-                    ))}
+                  <div className="ads-map-box">
+                    <b>نطاق الاستهداف الجغرافي</b>
+                    <p className="small muted">{wiz.locations.length ? wiz.locations.join(" · ") : "اختر دولة أو مدينة"}</p>
+                    <div className="ads-map-visual" aria-hidden="true">
+                      <span className="ads-map-pin" />
+                      <span className="ads-map-ring" />
+                    </div>
                   </div>
-                </>
+                </div>
               )}
 
+              {/* STEP 2: SEGMENTATION (Gender cards + Age buckets + Language cards) */}
               {step === 2 && (
                 <>
-                  <div className="grid3">
-                    <label className="f">من سن<input type="number" min={13} max={64} value={wiz.ageMin} onChange={(e) => setWiz({ ...wiz, ageMin: Number(e.target.value) })} /></label>
-                    <label className="f">إلى سن<input type="number" min={18} max={65} value={wiz.ageMax} onChange={(e) => setWiz({ ...wiz, ageMax: Number(e.target.value) })} /></label>
-                    <label className="f">النوع<select value={wiz.gender} onChange={(e) => setWiz({ ...wiz, gender: e.target.value })}><option>الكل</option><option>رجال</option><option>نساء</option></select></label>
-                  </div>
                   <div>
-                    <h4 className="ads-wiz-sub">الاهتمامات</h4>
-                    <div className="row" style={{ gap: 6 }}>
-                      <input type="text" value={wiz.interestInput} onChange={(e) => setWiz({ ...wiz, interestInput: e.target.value })} placeholder="أضف اهتمام..." style={{ flex: 1 }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addInterest(); } }} />
-                      <button type="button" className="btn sm" onClick={addInterest}>إضافة</button>
+                    <h4 className="ads-wiz-sub">النوع (Gender)</h4>
+                    <div className="ads-place-grid">
+                      {["الكل", "نساء", "رجال"].map((g) => (
+                        <button key={g} type="button" className={`ads-place-card ${wiz.gender === g ? "on" : ""}`} onClick={() => setWiz({ ...wiz, gender: g })}>
+                          <b>{g}</b>
+                        </button>
+                      ))}
                     </div>
-                    <div className="row" style={{ gap: 6, marginTop: 10 }}>
-                      {Array.from(new Set([...DEFAULT_INTERESTS, ...wiz.interests])).map((it) => (
-                        <button key={it} type="button" className="chip" aria-pressed={wiz.interests.includes(it)} onClick={() => setWiz({ ...wiz, interests: toggleArr(wiz.interests, it) })}>{it}</button>
+                  </div>
+
+                  <div>
+                    <h4 className="ads-wiz-sub">العمر (Age)</h4>
+                    <div className="ads-age-grid">
+                      {AGE_BUCKETS.map((b) => (
+                        <button key={b} type="button" className={`chip ${wiz.ageBuckets.includes(b) ? "on" : ""}`} aria-pressed={wiz.ageBuckets.includes(b)} onClick={() => setWiz({ ...wiz, ageBuckets: toggleArr(wiz.ageBuckets, b) })}>
+                          {b}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="ads-wiz-sub">اللغة (Language)</h4>
+                    <div className="ads-place-grid">
+                      {LANGUAGES.map((lang) => (
+                        <button key={lang} type="button" className={`ads-place-card ${wiz.language === lang ? "on" : ""}`} onClick={() => setWiz({ ...wiz, language: lang })}>
+                          <b>{lang}</b>
+                        </button>
                       ))}
                     </div>
                   </div>
                 </>
               )}
 
+              {/* STEP 3: AUDIENCE (Interests) */}
               {step === 3 && (
-                <>
-                  <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-                    <h4 className="ads-wiz-sub" style={{ margin: 0 }}>نص الإعلان والتصميم</h4>
-                    <button type="button" className="btn sm outline-brand" disabled={!!busy} onClick={generateWithAi}>
-                      <SparkIcon size={14} />
-                      <span>{busy === "ai" ? "جاري التوليد..." : "اكتب بالـ AI"}</span>
-                    </button>
+                <div>
+                  <h4 className="ads-wiz-sub">الاهتمامات (Interests)</h4>
+                  <div className="row" style={{ gap: 8 }}>
+                    <input type="text" value={wiz.interestInput} onChange={(e) => setWiz({ ...wiz, interestInput: e.target.value })} placeholder="أضف اهتمام أو مجال..." style={{ flex: 1 }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addInterest(); } }} />
+                    <button type="button" className="btn sm primary" onClick={addInterest}>إضافة</button>
                   </div>
-                  <label className="f">العنوان الرئيسي<input type="text" value={wiz.headline} onChange={(e) => setWiz({ ...wiz, headline: e.target.value })} /></label>
-                  <label className="f">النص الأساسي<textarea rows={4} value={wiz.primaryText} onChange={(e) => setWiz({ ...wiz, primaryText: e.target.value })} /></label>
-                  <label className="f">زر الدعوة لإجراء (CTA)<select value={wiz.cta} onChange={(e) => setWiz({ ...wiz, cta: e.target.value })}>{CTAS.map((c) => <option key={c}>{c}</option>)}</select></label>
-                </>
+                  <div className="row" style={{ gap: 8, marginTop: 12 }}>
+                    {Array.from(new Set([...DEFAULT_INTERESTS, ...wiz.interests])).map((it) => (
+                      <button key={it} type="button" className="chip" aria-pressed={wiz.interests.includes(it)} onClick={() => setWiz({ ...wiz, interests: toggleArr(wiz.interests, it) })}>{it}</button>
+                    ))}
+                  </div>
+                </div>
               )}
 
+              {/* STEP 4: DESIGN (Exact Metricool split form + LIVE Feed/Stories Preview!) */}
               {step === 4 && (
+                <div className="ads-design-split">
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                      <h4 className="ads-wiz-sub" style={{ margin: 0 }}>تفاصيل الإعلان</h4>
+                      <button type="button" className="btn sm outline-brand" disabled={!!busy} onClick={generateWithAi}>
+                        <SparkIcon size={14} />
+                        <span>{busy === "ai" ? "جاري التوليد..." : "اكتب بالـ AI"}</span>
+                      </button>
+                    </div>
+                    <div className="grid2">
+                      <label className="f">اسم الإعلان *<input type="text" value={wiz.adName} onChange={(e) => setWiz({ ...wiz, adName: e.target.value })} placeholder="إعلان الصيف" /></label>
+                      <label className="f">اسم البراند / النشاط *<input type="text" value={wiz.businessName} onChange={(e) => setWiz({ ...wiz, businessName: e.target.value })} placeholder={selectedBrand?.name || ""} /></label>
+                    </div>
+                    <label className="f">رابط الموقع / واتساب *<input type="text" dir="ltr" value={wiz.targetUrl} onChange={(e) => setWiz({ ...wiz, targetUrl: e.target.value })} placeholder="https://yourbrand.com" /></label>
+                    <label className="f">الوصف / نص الإعلان *<textarea rows={3} value={wiz.description} onChange={(e) => setWiz({ ...wiz, description: e.target.value })} placeholder="اكتب العرض الجذاب لعميلك..." /></label>
+                    <label className="f">زر الدعوة لإجراء (CTA)
+                      <select value={wiz.cta} onChange={(e) => setWiz({ ...wiz, cta: e.target.value })}>{CTAS.map((c) => <option key={c}>{c}</option>)}</select>
+                    </label>
+                    <div>
+                      <span className="small muted" style={{ display: "block", marginBottom: 6 }}>الوسائط (صورة الإعلان)</span>
+                      <div className="row" style={{ gap: 10 }}>
+                        <button type="button" className="ads-upload-btn" onClick={() => fileRef.current?.click()} aria-label="إضافة صورة">
+                          <PlusIcon size={20} />
+                        </button>
+                        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => onPickMedia(e.target.files?.[0])} />
+                        {wiz.mediaUrl && (
+                          <div className="ads-media-thumb">
+                            <img src={wiz.mediaUrl} alt="معاينة الصورة" />
+                            <button type="button" onClick={() => setWiz({ ...wiz, mediaUrl: "" })} aria-label="حذف الصورة">×</button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* LIVE Feed / Stories Preview Panel */}
+                  <div className="ads-preview-pane">
+                    <div className="row" style={{ justifyContent: "center", gap: 6 }}>
+                      <button type="button" className={`btn sm ${previewNet === "facebook" ? "primary" : ""}`} onClick={() => setPreviewNet("facebook")}>Facebook</button>
+                      <button type="button" className={`btn sm ${previewNet === "instagram" ? "primary" : ""}`} onClick={() => setPreviewNet("instagram")}>Instagram</button>
+                    </div>
+                    <div className="row" style={{ justifyContent: "center", gap: 6 }}>
+                      <button type="button" className="chip" aria-pressed={previewFmt === "feed"} onClick={() => setPreviewFmt("feed")}>Feed</button>
+                      <button type="button" className="chip" aria-pressed={previewFmt === "stories"} onClick={() => setPreviewFmt("stories")}>Stories</button>
+                    </div>
+                    <div className={`ads-mock-card ${previewFmt}`}>
+                      <div className="ads-mock-head">
+                        <span className="ads-mock-av">{(wiz.businessName || selectedBrand?.name || "S").slice(0, 1)}</span>
+                        <div>
+                          <b>{wiz.businessName || selectedBrand?.name || "براندك"}</b>
+                          <small className="muted">مُموّل · {previewNet === "facebook" ? "Facebook" : "Instagram"}</small>
+                        </div>
+                      </div>
+                      <p className="ads-mock-txt">{wiz.description || "هنا هيظهر نص الإعلان بتاعك لجمهورك مباشرة..."}</p>
+                      <div className="ads-mock-img">
+                        {wiz.mediaUrl ? <img src={wiz.mediaUrl} alt="" /> : <span className="small muted">أضف صورة لمعاينتها هنا</span>}
+                      </div>
+                      <div className="ads-mock-cta">
+                        <span className="small" style={{ fontWeight: 700 }}>{wiz.adName || wiz.name || "عنوان الإعلان"}</span>
+                        <span className="tag gold">{wiz.cta}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 5: BUDGET */}
+              {step === 5 && (
                 <>
                   <div className="grid2">
                     <label className="f">الميزانية اليومية ({cur})<input type="number" min={50} step={50} value={wiz.dailyBudget} onChange={(e) => setWiz({ ...wiz, dailyBudget: Number(e.target.value) })} /></label>
@@ -689,12 +813,15 @@ export default function TopLevelAdsPage() {
                 </>
               )}
 
-              {step === 5 && (
-                <div className="card" style={{ gap: 8 }}>
+              {/* STEP 6: SUMMARY */}
+              {step === 6 && (
+                <div className="card" style={{ gap: 9 }}>
                   <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">البراند</span><b>{selectedBrand?.name}</b></div>
                   <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">اسم الحملة</span><b>{wiz.name}</b></div>
                   <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">الهدف</span><b>{wiz.objective}</b></div>
-                  <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">المنصات</span><b>{wiz.placements.join("، ")}</b></div>
+                  <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">المواقع</span><b>{wiz.locations.join("، ")}</b></div>
+                  <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">التقسيم</span><b>{wiz.gender} · {ageRangeLabel()} سنة · {wiz.language}</b></div>
+                  <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">أماكن الظهور</span><b>{selectedPlacements.join("، ") || "Facebook"}</b></div>
                   <div className="row" style={{ justifyContent: "space-between" }}><span className="muted small">الميزانية</span><b dir="ltr">{fmt(wiz.dailyBudget)} {cur}/يوم × {wiz.days} يوم = {fmt(totalBudget)} {cur}</b></div>
                 </div>
               )}
@@ -705,8 +832,8 @@ export default function TopLevelAdsPage() {
                 <ArrowRightIcon size={14} /><span>السابق</span>
               </button>
               <div className="row" style={{ gap: 8 }}>
-                {step < 5 ? (
-                  <button type="button" className="btn primary sm" onClick={() => setStep((s) => Math.min(5, s + 1) as WizardStep)}>
+                {step < 6 ? (
+                  <button type="button" className="btn primary sm" onClick={() => setStep((s) => Math.min(6, s + 1) as WizardStep)}>
                     <span>متابعة</span><ArrowLeftIcon size={14} />
                   </button>
                 ) : (
