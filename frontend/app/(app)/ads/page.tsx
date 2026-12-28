@@ -254,6 +254,7 @@ export default function TopLevelAdsPage() {
       budget: totalBudget,
       days: wiz.days,
       currency: cur,
+      platforms: activePlatforms,
       audience: {
         age: ageRangeLabel(),
         gender: wiz.gender,

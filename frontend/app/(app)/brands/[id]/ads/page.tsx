@@ -194,6 +194,7 @@ export default function AdsPage() {
       budget: totalBudget,
       days: wiz.days,
       currency: cur,
+      platforms: activePlatforms,
       audience: {
         age: `${wiz.ageMin}-${wiz.ageMax}`,
         gender: wiz.gender,
