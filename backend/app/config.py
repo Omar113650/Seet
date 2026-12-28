@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     meta_redirect_path: str = "/api/social/meta/callback"
     meta_redirect_uri: str = ""  # optional explicit override (e.g. https://seet-api.vercel.app/api/social/meta/callback)
     meta_page_access_token: str = ""  # optional pre-configured token for 1-click connect without pasting in UI
+    # Direct Instagram Login (API setup with Instagram Login — no Facebook Page required)
+    instagram_app_id: str = ""
+    instagram_app_secret: str = ""
+    instagram_redirect_path: str = "/api/social/instagram/callback"
+    instagram_redirect_uri: str = ""
 
     def export_ai_env(self) -> None:
         """Copies AI keys loaded from .env into os.environ so LiteLLM discovers them automatically."""

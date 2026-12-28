@@ -257,3 +257,67 @@ def campaign_insights(campaign_id: str, token: str) -> dict:
             "fields": "impressions,reach,clicks,spend,cpc,ctr", "access_token": token}))
     rows = data.get("data", [])
     return rows[0] if rows else {}
+
+
+# ---- Direct Instagram API with Instagram Login (no Facebook Page required) ----
+
+IG_DIRECT_SCOPES = [
+    "instagram_business_basic",
+    "instagram_business_content_publish",
+    "instagram_business_manage_insights",
+]
+
+
+def ig_redirect_uri() -> str:
+    s = get_settings()
+    if s.instagram_redirect_uri.strip():
+        return s.instagram_redirect_uri.strip()
+    return f"{s.public_base_url.rstrip('/')}{s.instagram_redirect_path}"
+
+
+def ig_login_url(state: str) -> str:
+    s = get_settings()
+    q = urlencode({
+        "client_id": s.instagram_app_id,
+        "redirect_uri": ig_redirect_uri(),
+        "response_type": "code",
+        "scope": ",".join(IG_DIRECT_SCOPES),
+        "state": state,
+        "enable_fb_login": "0",
+        "force_authentication": "1",
+    })
+    return f"https://www.instagram.com/oauth/authorize?{q}"
+
+
+@_network_safe
+def ig_exchange_code(code: str) -> str:
+    """Exchanges an Instagram Login authorization code for a long-lived user access token."""
+    s = get_settings()
+    with httpx.Client(timeout=30) as c:
+        short = _check(c.post("https://api.instagram.com/oauth/access_token", data={
+            "client_id": s.instagram_app_id,
+            "client_secret": s.instagram_app_secret,
+            "grant_type": "authorization_code",
+            "redirect_uri": ig_redirect_uri(),
+            "code": code,
+        }))
+        short_token = short["access_token"]
+        try:
+            long = _check(c.get("https://graph.instagram.com/access_token", params={
+                "grant_type": "ig_exchange_token",
+                "client_secret": s.instagram_app_secret,
+                "access_token": short_token,
+            }))
+            return long.get("access_token") or short_token
+        except MetaError:
+            return short_token
+
+
+@_network_safe
+def ig_profile(token: str) -> dict:
+    """Fetches the connected Instagram Business/Creator profile via graph.instagram.com."""
+    with httpx.Client(timeout=20) as c:
+        return _check(c.get("https://graph.instagram.com/me", params={
+            "fields": "user_id,username,name,account_type",
+            "access_token": token,
+        }))

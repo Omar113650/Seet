@@ -104,8 +104,10 @@ def status():
     return {
         "live": s.social_live,
         "meta_configured": bool(s.meta_app_id and s.meta_app_secret),
+        "instagram_direct_configured": bool(s.instagram_app_id and s.instagram_app_secret),
         "has_env_token": bool(s.meta_page_access_token.strip()),
         "redirect_uri": meta.redirect_uri(),
+        "instagram_redirect_uri": meta.ig_redirect_uri(),
         "platforms": PLATFORMS,
         "live_platforms": sorted(["facebook", "instagram"]),
         "token_connect": True,
@@ -303,8 +305,51 @@ def meta_callback(code: str = "", state: str = "", error: str = "", db: Session 
         assets = meta.list_assets(token)
     except meta.MetaError as exc:
         return RedirectResponse(f"{front}/settings?meta=error&reason={quote(str(exc)[:140])}")
-    save_meta_assets(db, company_id, token, assets, replace_ads=True)
-    return RedirectResponse(f"{front}/settings?meta=connected")
+    saved = save_meta_assets(db, company_id, token, assets, replace_ads=True)
+    return RedirectResponse(f"{front}/settings?meta=connected&pick=1")
+
+
+@router.get("/instagram/login-url")
+def instagram_login_url(user: User = Depends(current_user)):
+    """Returns the official direct Instagram Login OAuth URL (no Facebook Page required)."""
+    s = get_settings()
+    if not (s.instagram_app_id and s.instagram_app_secret):
+        raise HTTPException(409, "الربط المباشر بـ Instagram محتاج تفعيل INSTAGRAM_APP_ID و INSTAGRAM_APP_SECRET")
+    state = create_token(user.id, purpose="ig_oauth", minutes=15, extra={"company_id": user.company_id})
+    return {"url": meta.ig_login_url(state)}
+
+
+@router.get("/instagram/callback")
+def instagram_callback(code: str = "", state: str = "", error: str = "", db: Session = Depends(get_db)):
+    """Handles redirect from direct Instagram Login and saves the connected Instagram account."""
+    front = get_settings().frontend_url.rstrip("/")
+    if error or not code:
+        return RedirectResponse(f"{front}/settings?meta=cancelled")
+    try:
+        data = decode_token(state, purpose="ig_oauth")
+    except jwt.PyJWTError:
+        return RedirectResponse(f"{front}/settings?meta=expired")
+    company_id = data["company_id"]
+    try:
+        clean_code = code.split("#")[0]
+        token = meta.ig_exchange_code(clean_code)
+        prof = meta.ig_profile(token)
+    except meta.MetaError as exc:
+        return RedirectResponse(f"{front}/settings?meta=error&reason={quote(str(exc)[:140])}")
+    ig_id = str(prof.get("user_id") or prof.get("id") or "")
+    username = prof.get("username") or prof.get("name") or "Instagram"
+    db.execute(delete(SocialAccount).where(SocialAccount.company_id == company_id, SocialAccount.platform == "instagram"))
+    db.add(SocialAccount(
+        company_id=company_id,
+        provider="instagram",
+        platform="instagram",
+        external_id=ig_id,
+        name=f"@{username}",
+        access_token_enc=encrypt(token),
+        extra={"account_type": prof.get("account_type", "")},
+    ))
+    db.commit()
+    return RedirectResponse(f"{front}/settings?meta=ig_connected")
 
 
 @router.post("/meta/connect-env")
