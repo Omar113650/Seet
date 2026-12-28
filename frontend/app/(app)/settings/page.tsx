@@ -155,6 +155,8 @@ export default function SettingsPage() {
 
   // Modals
   const [igMethodOpen, setIgMethodOpen] = useState(false);
+  const [igUsernameOpen, setIgUsernameOpen] = useState(false);
+  const [igUsernameInput, setIgUsernameInput] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [metaPages, setMetaPages] = useState<MetaPageOption[]>([]);
@@ -177,7 +179,15 @@ export default function SettingsPage() {
       setMetaAds(res.ad_accounts || []);
       const curFb = list.find((x) => x.provider === "meta" && x.platform === "facebook");
       const curAd = list.find((x) => x.provider === "meta" && x.platform === "meta_ads");
-      setSelPage(curFb?.external_id || res.pages?.[0]?.id || "");
+      let pendingIg = "";
+      try {
+        pendingIg = (sessionStorage.getItem("seet_pending_ig_user") || "").trim().toLowerCase().replace(/^@/, "");
+        if (pendingIg) sessionStorage.removeItem("seet_pending_ig_user");
+      } catch {}
+      const matchedPage = pendingIg
+        ? res.pages?.find((p) => (p.instagram_username || "").toLowerCase() === pendingIg)
+        : undefined;
+      setSelPage(matchedPage?.id || curFb?.external_id || res.pages?.[0]?.id || "");
       setSelAd(curAd?.external_id || res.ad_accounts?.[0]?.id || "");
       return res;
     } catch {
@@ -319,6 +329,21 @@ export default function SettingsPage() {
       setError(e.message || "تعذّر بدء الربط بـ Instagram");
       setBusy("");
     }
+  }
+
+  function startIgViaFacebookStep() {
+    setIgMethodOpen(false);
+    setIgUsernameOpen(true);
+  }
+
+  async function submitIgUsernameAndConnect(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = igUsernameInput.trim().replace(/^@/, "");
+    if (!clean) return;
+    try { sessionStorage.setItem("seet_pending_ig_user", clean); } catch {}
+    setIgUsernameOpen(false);
+    setIgUsernameInput("");
+    await connectMeta();
   }
 
   const openPicker = async () => {
@@ -737,13 +762,70 @@ export default function SettingsPage() {
                   <li><CheckIcon size={13} /> تحليلات وصول وتفاعل شاملة</li>
                 </ul>
                 <div style={{ marginTop: "auto" }}>
-                  <button type="button" className="btn sm primary" style={{ width: "100%" }} disabled={!!busy} onClick={connectMeta}>
+                  <button type="button" className="btn sm primary" style={{ width: "100%" }} disabled={!!busy} onClick={startIgViaFacebookStep}>
                     ربط عبر Facebook
                   </button>
                 </div>
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Metricool Step 3: Instagram @username prompt before Facebook OAuth */}
+      {igUsernameOpen && (
+        <div className="sc-picker-backdrop" role="dialog" aria-modal="true" aria-label="ربط حساب Instagram الخاص بك" onClick={() => setIgUsernameOpen(false)}>
+          <form className="sc-picker-modal" style={{ width: "min(100%, 460px)" }} onSubmit={submitIgUsernameAndConnect} onClick={(e) => e.stopPropagation()}>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+              <div className="row" style={{ gap: 10, alignItems: "center" }}>
+                <span className="sc-card-ic" style={{ background: "linear-gradient(135deg,#F58529,#DD2A7B,#8134AF)", width: 32, height: 32 }}>
+                  <PlatformIcon platform="instagram" size={16} />
+                </span>
+                <h3 style={{ margin: 0 }}>ربط حساب Instagram الخاص بك</h3>
+              </div>
+              <button type="button" className="brand-del-btn" onClick={() => setIgUsernameOpen(false)} aria-label="إغلاق">
+                <CloseIcon size={16} />
+              </button>
+            </div>
+
+            <label className="f">
+              اسم مستخدم Instagram *
+              <input
+                type="text"
+                dir="ltr"
+                required
+                autoFocus
+                value={igUsernameInput}
+                onChange={(e) => setIgUsernameInput(e.target.value)}
+                placeholder="@yourbrand"
+              />
+            </label>
+
+            <div
+              className="small"
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 8,
+                padding: "11px 13px",
+                borderRadius: 12,
+                background: "var(--brand-soft)",
+                border: "1px solid var(--line-strong)",
+                color: "var(--fg)",
+                lineHeight: 1.6,
+              }}
+            >
+              <AlertIcon size={16} />
+              <span>لربط Instagram، تشترط Meta أن يكون الحساب Business أو Creator ومربوطاً بصفحة Facebook.</span>
+            </div>
+
+            <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="btn sm" onClick={() => { setIgUsernameOpen(false); setIgMethodOpen(true); }}>رجوع</button>
+              <button type="submit" className="btn primary sm" disabled={!!busy || !igUsernameInput.trim()}>
+                ربط
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
