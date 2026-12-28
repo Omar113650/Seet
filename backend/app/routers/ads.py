@@ -16,12 +16,74 @@ router = APIRouter(prefix="/api/ads", tags=["ads"])
 
 
 class CampaignIn(BaseModel):
-    brand_id: str
+    brand_id: str = ""
     plan: dict
 
 
 class ToggleIn(BaseModel):
     active: bool
+
+
+@router.get("/meta/overview")
+def meta_overview(date_preset: str = "last_30d", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Syncs all real Campaigns, Ad Sets (Groups), Ads, and Insights from the connected Meta Ad Account."""
+    acct = db.scalar(select(SocialAccount).where(
+        SocialAccount.company_id == user.company_id,
+        SocialAccount.platform == "meta_ads",
+    ))
+    if not acct:
+        return {
+            "connected": False,
+            "simulated": False,
+            "account": None,
+            "date_preset": date_preset,
+            "totals": {"spend": 0, "impressions": 0, "reach": 0, "clicks": 0, "conversions": 0, "ctr": 0, "cpc": 0, "cpm": 0},
+            "campaigns": [],
+            "adsets": [],
+            "ads": [],
+        }
+    if acct.provider == "mock":
+        return {
+            "connected": True,
+            "simulated": True,
+            "account": {"id": acct.external_id, "name": acct.name, "currency": (acct.extra or {}).get("currency") or "EGP", "amount_spent": 0},
+            "date_preset": date_preset,
+            "totals": {"spend": 0, "impressions": 0, "reach": 0, "clicks": 0, "conversions": 0, "ctr": 0, "cpc": 0, "cpm": 0},
+            "campaigns": [],
+            "adsets": [],
+            "ads": [],
+        }
+    try:
+        data = meta.list_ad_account_data(acct.external_id, decrypt(acct.access_token_enc), date_preset=date_preset)
+    except meta.MetaError as exc:
+        raise HTTPException(502, f"تعذّر سحب حملات Meta Ads: {exc}")
+    return {"connected": True, "simulated": False, **data}
+
+
+@router.patch("/meta/object/{meta_id}/toggle")
+def toggle_meta_object(meta_id: str, body: ToggleIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Pauses or activates ANY Meta Campaign, Ad Set, or Ad directly in Meta Ads Manager."""
+    acct = db.scalar(select(SocialAccount).where(
+        SocialAccount.company_id == user.company_id,
+        SocialAccount.platform == "meta_ads",
+    ))
+    if not acct:
+        raise HTTPException(409, "اربط حساب Meta Ads الأول")
+    new_status = "ACTIVE" if body.active else "PAUSED"
+    if acct.provider != "mock":
+        try:
+            meta.toggle_campaign_status(meta_id, decrypt(acct.access_token_enc), new_status)
+        except meta.MetaError as exc:
+            raise HTTPException(502, str(exc))
+    # Keep matching local AdCampaign row in sync if present
+    local_rows = db.scalars(select(AdCampaign).where(AdCampaign.company_id == user.company_id)).all()
+    for row in local_rows:
+        ext = row.external_ids or {}
+        if ext.get("meta_campaign_id") == meta_id:
+            row.status = "active" if body.active else "created_paused"
+            row.external_ids = {**ext, "meta_status": new_status}
+    db.commit()
+    return {"ok": True, "id": meta_id, "status": new_status}
 
 
 @router.get("/campaigns")
@@ -32,7 +94,19 @@ def list_campaigns(user: User = Depends(current_user), db: Session = Depends(get
 
 @router.post("/campaigns")
 def save_campaign(body: CampaignIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    brand = get_brand(body.brand_id, user, db)
+    from ..models import Brand
+    if body.brand_id:
+        brand = get_brand(body.brand_id, user, db)
+    else:
+        brand = db.scalar(select(Brand).where(Brand.company_id == user.company_id).order_by(Brand.created_at.asc()))
+        if not brand:
+            brand = Brand(
+                company_id=user.company_id,
+                name=str((body.plan or {}).get("campaign_name") or "حملات الإعلانات")[:60],
+                brief={"idea": "مساحة حملات إعلانية", "market": "EG", "dialect": "egyptian"},
+            )
+            db.add(brand)
+            db.flush()
     p = body.plan
     try:
         camp = AdCampaign(company_id=user.company_id, brand_id=brand.id, objective=str(p["objective"]),
@@ -106,9 +180,36 @@ def launch(campaign_id: str, user: User = Depends(current_user), db: Session = D
         db.commit()
         return campaign_out(c)
     try:
-        cid = meta.create_paused_campaign(acct.external_id, decrypt(acct.access_token_enc),
-                                          f"Seet · {c.objective} · {c.id[:6]}", c.objective)
-        c.external_ids, c.status, c.error = {"meta_campaign_id": cid}, "created_paused", ""
+        plan = c.plan or {}
+        aud = plan.get("audience") or {}
+        age_str = str(aud.get("age") or "18-55")
+        age_parts = [int(x) for x in age_str.replace("–", "-").split("-") if x.strip().isdigit()]
+        age_min = age_parts[0] if len(age_parts) >= 1 else 18
+        age_max = age_parts[-1] if len(age_parts) >= 2 else 55
+        daily_budget = float(plan.get("daily_budget") or (c.budget / max(1, c.days)))
+        camp_name = str(plan.get("campaign_name") or (plan.get("ads") or [{}])[0].get("headline") or f"Seet · {c.objective}")
+        acct_currency = str((acct.extra or {}).get("currency") or c.currency or "EGP")
+        created = meta.create_full_paused_campaign(
+            acct.external_id,
+            decrypt(acct.access_token_enc),
+            name=camp_name,
+            objective=c.objective,
+            daily_budget=daily_budget,
+            currency=acct_currency,
+            locations=aud.get("locations") or [],
+            age_min=age_min,
+            age_max=age_max,
+            gender=str(aud.get("gender") or "الكل"),
+            placements=plan.get("placements") or {},
+        )
+        c.external_ids = {
+            "meta_campaign_id": created["campaign_id"],
+            "meta_adset_id": created.get("adset_id", ""),
+            "meta_status": "PAUSED",
+            "adset_warning": created.get("adset_warning", ""),
+        }
+        c.status = "created_paused"
+        c.error = ""
     except meta.MetaError as exc:
         c.status, c.error = "failed", str(exc)
     db.commit()

@@ -194,6 +194,9 @@ export type Me = {
 export type SocialAccount = { id: string; provider: string; platform: string; name: string; external_id: string };
 
 export type AdPlan = {
+  campaign_name?: string;
+  daily_budget?: number;
+  placements?: Record<string, boolean>;
   objective: string;
   budget: number;
   currency: string;

@@ -219,7 +219,95 @@ OBJECTIVE_MAP = {
     "زيارات للمتجر أو الموقع": "OUTCOME_TRAFFIC",
     "رسائل واتساب": "OUTCOME_ENGAGEMENT",
     "مبيعات": "OUTCOME_SALES",
+    "OUTCOME_AWARENESS": "OUTCOME_AWARENESS",
+    "OUTCOME_TRAFFIC": "OUTCOME_TRAFFIC",
+    "OUTCOME_ENGAGEMENT": "OUTCOME_ENGAGEMENT",
+    "OUTCOME_SALES": "OUTCOME_SALES",
 }
+
+OPT_GOAL_MAP = {
+    "OUTCOME_AWARENESS": "REACH",
+    "OUTCOME_TRAFFIC": "LINK_CLICKS",
+    "OUTCOME_ENGAGEMENT": "POST_ENGAGEMENT",
+    "OUTCOME_SALES": "LINK_CLICKS",
+}
+
+ZERO_DECIMAL_CURRENCIES = {"JPY", "KRW", "VND", "CLP", "ISK", "TWD", "HUF", "IDR"}
+
+LOCATION_TO_COUNTRY = {
+    "مصر": "EG", "مصر بالكامل": "EG", "القاهرة": "EG", "الجيزة": "EG", "الإسكندرية": "EG",
+    "المنصورة": "EG", "طنطا": "EG", "الدلتا": "EG", "الصعيد": "EG", "egypt": "EG", "cairo": "EG",
+    "السعودية": "SA", "السعودية بالكامل": "SA", "الرياض": "SA", "جدة": "SA", "الدمام": "SA",
+    "مكة": "SA", "المدينة": "SA", "saudi": "SA", "riyadh": "SA",
+    "الإمارات": "AE", "الإمارات بالكامل": "AE", "دبي": "AE", "أبوظبي": "AE", "الشارقة": "AE",
+    "عجمان": "AE", "uae": "AE", "dubai": "AE",
+    "الكويت": "KW", "kuwait": "KW",
+    "قطر": "QA", "الدوحة": "QA", "qatar": "QA",
+    "البحرين": "BH", "bahrain": "BH",
+    "الأردن": "JO", "عمان": "JO", "jordan": "JO",
+}
+
+
+def _currency_divisor(currency: str) -> float:
+    return 1.0 if (currency or "EGP").upper() in ZERO_DECIMAL_CURRENCIES else 100.0
+
+
+def _from_minor(val, currency: str) -> float | None:
+    if val is None or val == "":
+        return None
+    try:
+        return round(float(val) / _currency_divisor(currency), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def _to_minor(amount: float, currency: str) -> int:
+    div = _currency_divisor(currency)
+    return max(int(round(max(1.0, float(amount)) * div)), int(div))
+
+
+def _countries_from_locations(locations: list[str] | None, default_country: str = "EG") -> list[str]:
+    out: list[str] = []
+    for raw in locations or []:
+        key = str(raw or "").strip()
+        code = LOCATION_TO_COUNTRY.get(key) or LOCATION_TO_COUNTRY.get(key.lower())
+        if not code and len(key) == 2 and key.isalpha():
+            code = key.upper()
+        if code and code not in out:
+            out.append(code)
+    return out or [default_country]
+
+
+def _extract_insights(obj: dict) -> dict:
+    rows = ((obj.get("insights") or {}).get("data") or [])
+    row = rows[0] if rows else {}
+    actions = row.get("actions") or []
+    conversions = 0
+    for a in actions:
+        atype = str(a.get("action_type") or "")
+        if any(k in atype for k in ("purchase", "lead", "complete_registration", "messaging_conversation_started")):
+            try:
+                conversions += int(float(a.get("value") or 0))
+            except (TypeError, ValueError):
+                pass
+    def _num(k: str) -> float | None:
+        v = row.get(k)
+        if v is None or v == "":
+            return None
+        try:
+            return round(float(v), 2)
+        except (TypeError, ValueError):
+            return None
+    return {
+        "spend": _num("spend"),
+        "impressions": int(float(row["impressions"])) if row.get("impressions") not in (None, "") else None,
+        "reach": int(float(row["reach"])) if row.get("reach") not in (None, "") else None,
+        "clicks": int(float(row["clicks"])) if row.get("clicks") not in (None, "") else None,
+        "cpm": _num("cpm"),
+        "cpc": _num("cpc"),
+        "ctr": _num("ctr"),
+        "conversions": conversions if conversions > 0 else None,
+    }
 
 
 def _clean_meta_name(name: str) -> str:
@@ -243,8 +331,231 @@ def create_paused_campaign(ad_account_id: str, token: str, name: str, objective:
 
 
 @_network_safe
+def create_full_paused_campaign(
+    ad_account_id: str,
+    token: str,
+    *,
+    name: str,
+    objective: str,
+    daily_budget: float,
+    currency: str = "EGP",
+    locations: list[str] | None = None,
+    age_min: int = 18,
+    age_max: int = 55,
+    gender: str = "الكل",
+    placements: dict | None = None,
+) -> dict:
+    """Creates a PAUSED Meta Campaign + real PAUSED Ad Set with exact budget and targeting."""
+    import json
+
+    act = ad_account_id if ad_account_id.startswith("act_") else f"act_{ad_account_id}"
+    meta_obj = OBJECTIVE_MAP.get(objective, "OUTCOME_TRAFFIC")
+    clean_name = _clean_meta_name(name)
+
+    with httpx.Client(timeout=30) as c:
+        camp = _check(c.post(f"{_graph()}/{act}/campaigns", data={
+            "name": clean_name,
+            "objective": meta_obj,
+            "status": "PAUSED",
+            "special_ad_categories": "[]",
+            "is_adset_budget_sharing_enabled": "false",
+            "access_token": token,
+        }))
+        campaign_id = camp["id"]
+
+        countries = _countries_from_locations(locations)
+        targeting: dict = {
+            "geo_locations": {"countries": countries},
+            "age_min": max(18, min(65, int(age_min or 18))),
+            "age_max": max(18, min(65, int(age_max or 55))),
+        }
+        if targeting["age_max"] < targeting["age_min"]:
+            targeting["age_max"] = targeting["age_min"]
+        if gender in ("رجال", "male", "Male"):
+            targeting["genders"] = [1]
+        elif gender in ("نساء", "female", "Female"):
+            targeting["genders"] = [2]
+
+        pl = placements or {}
+        pub_platforms = []
+        fb_pos = []
+        ig_pos = []
+        if pl.get("fb_feed", True):
+            fb_pos.append("feed")
+        if pl.get("fb_stories", False):
+            fb_pos.append("story")
+        if fb_pos:
+            pub_platforms.append("facebook")
+            targeting["facebook_positions"] = fb_pos
+        if pl.get("ig_feed", True):
+            ig_pos.append("stream")
+        if pl.get("ig_stories", False):
+            ig_pos.append("story")
+        if ig_pos:
+            pub_platforms.append("instagram")
+            targeting["instagram_positions"] = ig_pos
+        if pub_platforms:
+            targeting["publisher_platforms"] = pub_platforms
+
+        adset_id = ""
+        adset_warning = ""
+        try:
+            adset_data = _check(c.post(f"{_graph()}/{act}/adsets", data={
+                "name": _clean_meta_name(f"{clean_name} - AdSet"),
+                "campaign_id": campaign_id,
+                "daily_budget": str(_to_minor(daily_budget, currency)),
+                "billing_event": "IMPRESSIONS",
+                "optimization_goal": OPT_GOAL_MAP.get(meta_obj, "LINK_CLICKS"),
+                "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
+                "targeting": json.dumps(targeting),
+                "status": "PAUSED",
+                "access_token": token,
+            }))
+            adset_id = adset_data.get("id", "")
+        except MetaError as exc:
+            adset_warning = str(exc)
+
+    return {
+        "campaign_id": campaign_id,
+        "adset_id": adset_id,
+        "adset_warning": adset_warning,
+        "objective": meta_obj,
+        "countries": countries,
+    }
+
+
+@_network_safe
+def list_ad_account_data(ad_account_id: str, token: str, date_preset: str = "last_30d") -> dict:
+    """Fetches real Campaigns, Ad Sets (Groups), Ads, and Insights directly from Meta Ads Manager."""
+    allowed_presets = {"today", "yesterday", "last_7d", "last_14d", "last_30d", "last_90d", "maximum"}
+    preset = date_preset if date_preset in allowed_presets else "last_30d"
+    act = ad_account_id if ad_account_id.startswith("act_") else f"act_{ad_account_id}"
+    ins_q = f"insights.date_preset({preset}){{spend,impressions,reach,clicks,cpc,cpm,ctr,actions}}"
+
+    with httpx.Client(timeout=35) as c:
+        try:
+            acct = _check(c.get(f"{_graph()}/{act}", params={
+                "fields": "id,name,currency,account_status,amount_spent",
+                "access_token": token,
+            }))
+        except MetaError:
+            acct = {"id": act, "name": act, "currency": "EGP"}
+        currency = str(acct.get("currency") or "EGP").upper()
+
+        raw_camps = _check(c.get(f"{_graph()}/{act}/campaigns", params={
+            "fields": f"id,name,objective,status,effective_status,daily_budget,lifetime_budget,bid_strategy,created_time,{ins_q}",
+            "limit": 100,
+            "access_token": token,
+        })).get("data", [])
+
+        try:
+            raw_adsets = _check(c.get(f"{_graph()}/{act}/adsets", params={
+                "fields": f"id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,targeting,{ins_q}",
+                "limit": 100,
+                "access_token": token,
+            })).get("data", [])
+        except MetaError:
+            raw_adsets = []
+
+        try:
+            raw_ads = _check(c.get(f"{_graph()}/{act}/ads", params={
+                "fields": f"id,name,adset_id,campaign_id,status,effective_status,creative{{id,title,body,thumbnail_url,image_url}},{ins_q}",
+                "limit": 100,
+                "access_token": token,
+            })).get("data", [])
+        except MetaError:
+            raw_ads = []
+
+    # Roll up adset budgets onto campaigns when campaign-level CBO budget isn't set
+    adset_daily_by_camp: dict[str, float] = {}
+    adset_life_by_camp: dict[str, float] = {}
+    adsets = []
+    for s in raw_adsets:
+        dbud = _from_minor(s.get("daily_budget"), currency)
+        lbud = _from_minor(s.get("lifetime_budget"), currency)
+        cid = str(s.get("campaign_id") or "")
+        if dbud:
+            adset_daily_by_camp[cid] = round(adset_daily_by_camp.get(cid, 0.0) + dbud, 2)
+        if lbud:
+            adset_life_by_camp[cid] = round(adset_life_by_camp.get(cid, 0.0) + lbud, 2)
+        adsets.append({
+            "id": str(s["id"]),
+            "campaign_id": cid,
+            "name": s.get("name") or "Ad Set",
+            "status": str(s.get("status") or "PAUSED").upper(),
+            "effective_status": str(s.get("effective_status") or s.get("status") or "PAUSED").upper(),
+            "daily_budget": dbud,
+            "lifetime_budget": lbud,
+            "optimization_goal": s.get("optimization_goal") or "",
+            "currency": currency,
+            "metrics": _extract_insights(s),
+        })
+
+    campaigns = []
+    totals = {"spend": 0.0, "impressions": 0, "reach": 0, "clicks": 0, "conversions": 0}
+    for cm in raw_camps:
+        cid = str(cm["id"])
+        m = _extract_insights(cm)
+        totals["spend"] = round(totals["spend"] + float(m["spend"] or 0), 2)
+        totals["impressions"] += int(m["impressions"] or 0)
+        totals["reach"] += int(m["reach"] or 0)
+        totals["clicks"] += int(m["clicks"] or 0)
+        totals["conversions"] += int(m["conversions"] or 0)
+        c_daily = _from_minor(cm.get("daily_budget"), currency)
+        c_life = _from_minor(cm.get("lifetime_budget"), currency)
+        campaigns.append({
+            "id": cid,
+            "name": cm.get("name") or "Meta Campaign",
+            "objective": cm.get("objective") or "",
+            "status": str(cm.get("status") or "PAUSED").upper(),
+            "effective_status": str(cm.get("effective_status") or cm.get("status") or "PAUSED").upper(),
+            "strategy": cm.get("bid_strategy") or "",
+            "daily_budget": c_daily if c_daily is not None else adset_daily_by_camp.get(cid),
+            "lifetime_budget": c_life if c_life is not None else adset_life_by_camp.get(cid),
+            "currency": currency,
+            "created_time": cm.get("created_time") or "",
+            "metrics": m,
+        })
+
+    ads = []
+    for ad in raw_ads:
+        cr = ad.get("creative") or {}
+        ads.append({
+            "id": str(ad["id"]),
+            "adset_id": str(ad.get("adset_id") or ""),
+            "campaign_id": str(ad.get("campaign_id") or ""),
+            "name": ad.get("name") or "Ad",
+            "status": str(ad.get("status") or "PAUSED").upper(),
+            "effective_status": str(ad.get("effective_status") or ad.get("status") or "PAUSED").upper(),
+            "title": cr.get("title") or "",
+            "body": cr.get("body") or "",
+            "thumbnail_url": cr.get("image_url") or cr.get("thumbnail_url") or "",
+            "currency": currency,
+            "metrics": _extract_insights(ad),
+        })
+
+    totals["ctr"] = round((totals["clicks"] / totals["impressions"]) * 100, 2) if totals["impressions"] > 0 else 0.0
+    totals["cpc"] = round(totals["spend"] / totals["clicks"], 2) if totals["clicks"] > 0 else 0.0
+    totals["cpm"] = round((totals["spend"] / totals["impressions"]) * 1000, 2) if totals["impressions"] > 0 else 0.0
+
+    return {
+        "account": {
+            "id": str(acct.get("id") or act),
+            "name": acct.get("name") or act,
+            "currency": currency,
+            "amount_spent": _from_minor(acct.get("amount_spent"), currency) or 0.0,
+        },
+        "date_preset": preset,
+        "totals": totals,
+        "campaigns": campaigns,
+        "adsets": adsets,
+        "ads": ads,
+    }
+
+
+@_network_safe
 def toggle_campaign_status(campaign_id: str, token: str, status: str) -> dict:
-    """Switches a Meta campaign between PAUSED and ACTIVE."""
+    """Switches a Meta campaign, ad set, or ad between PAUSED and ACTIVE."""
     if status not in ("PAUSED", "ACTIVE"):
         raise MetaError("حالة الحملة لازم تكون PAUSED أو ACTIVE")
     with httpx.Client(timeout=30) as c:
