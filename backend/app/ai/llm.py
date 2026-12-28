@@ -1,19 +1,21 @@
 """LLM gateway: one entry point for every AI call.
 
-- Routes by tier ("fast" or "quality") through a fallback chain of models (LiteLLM model names).
+- Calls Groq, Gemini, and OpenAI REST APIs directly via httpx (zero serverless/tiktoken issues, fast cold starts).
+- Falls back cleanly across configured providers and models.
 - Parses JSON tolerantly (strips think tags, fences, trailing commas, smart quotes).
 - Records tokens and cost for every call against the company (UsageEvent).
 - Enforces a monthly AI budget per company.
-- In mock mode (no API keys) returns deterministic sample data so the whole product runs locally.
 """
 
 import json
 import logging
+import os
 import re
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,6 +23,22 @@ from ..config import get_settings
 from ..models import Company, UsageEvent
 
 log = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = (
+    "You are a structured JSON API for Seet, an Arabic AI marketing platform. "
+    "Output ONLY raw valid JSON matching the requested schema. No markdown fences, no commentary."
+)
+
+# Default approximate USD prices per 1M tokens (input, output)
+DEFAULT_PRICES: dict[str, tuple[float, float]] = {
+    "groq/llama-3.3-70b-versatile": (0.59, 0.79),
+    "groq/llama-3.1-8b-instant": (0.05, 0.08),
+    "groq/openai/gpt-oss-120b": (0.15, 0.75),
+    "groq/openai/gpt-oss-20b": (0.10, 0.50),
+    "gemini/gemini-2.5-flash": (0.15, 0.60),
+    "gemini/gemini-2.0-flash": (0.10, 0.40),
+    "openai/gpt-4o-mini": (0.15, 0.60),
+}
 
 
 class AIError(Exception):
@@ -37,11 +55,8 @@ def estimate_tokens(text: str) -> int:
 def _repair_json_text(raw: str) -> str:
     """Fixes common minor LLM JSON formatting slips without altering content semantics."""
     s = raw.strip()
-    # Replace curly double quotes only outside escaped sequences when standard parse fails
     s = s.replace("\u201c", '"').replace("\u201d", '"')
-    # Strip trailing commas before } or ]
     s = re.sub(r",\s*([}\]])", r"\1", s)
-    # Strip single-line JS comments occasionally emitted by smaller models
     s = re.sub(r"(?m)^\s*//.*$", "", s)
     return s.strip()
 
@@ -77,7 +92,6 @@ def parse_json(text: str):
             ok, data = _try_loads(text[start : end + 1])
             if ok:
                 return data
-        # Fallback: widest brace/bracket span
         end = max(text.rfind("}"), text.rfind("]"))
         if end > start:
             ok, data = _try_loads(text[start : end + 1])
@@ -96,18 +110,15 @@ def month_spend(db: Session, company_id: str) -> float:
     return float(total or 0.0)
 
 
-def _cost(model: str, response, in_tok: int, out_tok: int) -> float:
+def _cost(model: str, in_tok: int, out_tok: int) -> float:
     overrides = get_settings().price_overrides()
     if model in overrides:
         pi, po = overrides[model]
         return in_tok / 1e6 * pi + out_tok / 1e6 * po
-    try:
-        import litellm
-
-        return float(litellm.completion_cost(completion_response=response) or 0.0)
-    except Exception:  # unknown model price
-        log.warning("no price for model %s; set LLM_PRICE_OVERRIDES", model)
-        return 0.0
+    if model in DEFAULT_PRICES:
+        pi, po = DEFAULT_PRICES[model]
+        return in_tok / 1e6 * pi + out_tok / 1e6 * po
+    return 0.0
 
 
 def _record(db: Session, *, company_id: str, brand_id: str | None, feature: str, model: str,
@@ -115,6 +126,180 @@ def _record(db: Session, *, company_id: str, brand_id: str | None, feature: str,
     db.add(UsageEvent(company_id=company_id, brand_id=brand_id, feature=feature, model=model,
                       input_tokens=in_tok, output_tokens=out_tok, cost_usd=cost, latency_ms=ms, ok=ok))
     db.commit()
+
+
+def _key(env_name: str, attr_name: str) -> str:
+    s = get_settings()
+    return (os.environ.get(env_name) or getattr(s, attr_name, "") or "").strip()
+
+
+def _call_openai_compat(url: str, api_key: str, model_id: str, prompt: str, max_tokens: int, timeout: int) -> tuple[str, int, int]:
+    payload = {
+        "model": model_id,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        "max_tokens": max_tokens,
+        "temperature": 0.4,
+    }
+    with httpx.Client(timeout=timeout) as c:
+        resp = c.post(url, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, json=payload)
+    if resp.status_code >= 400:
+        err_msg = ""
+        try:
+            body = resp.json()
+            err_msg = (body.get("error") or {}).get("message") or str(body)[:180]
+        except Exception:
+            err_msg = resp.text[:180]
+        raise RuntimeError(f"HTTP {resp.status_code}: {err_msg}")
+    data = resp.json()
+    text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    usage = data.get("usage") or {}
+    in_tok = int(usage.get("prompt_tokens") or estimate_tokens(prompt))
+    out_tok = int(usage.get("completion_tokens") or estimate_tokens(text))
+    return text, in_tok, out_tok
+
+
+def _call_gemini(api_key: str, model_id: str, prompt: str, max_tokens: int, timeout: int) -> tuple[str, int, int]:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
+    payload = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.4,
+            "maxOutputTokens": max_tokens,
+            "responseMimeType": "application/json",
+        },
+    }
+    with httpx.Client(timeout=timeout) as c:
+        resp = c.post(url, headers={"x-goog-api-key": api_key, "Content-Type": "application/json"}, json=payload)
+    if resp.status_code >= 400:
+        err_msg = ""
+        try:
+            body = resp.json()
+            err_msg = (body.get("error") or {}).get("message") or str(body)[:180]
+        except Exception:
+            err_msg = resp.text[:180]
+        raise RuntimeError(f"HTTP {resp.status_code}: {err_msg}")
+    data = resp.json()
+    cands = data.get("candidates") or []
+    parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
+    text = "".join(str(p.get("text") or "") for p in parts)
+    meta = data.get("usageMetadata") or {}
+    in_tok = int(meta.get("promptTokenCount") or estimate_tokens(prompt))
+    out_tok = int(meta.get("candidatesTokenCount") or estimate_tokens(text))
+    return text, in_tok, out_tok
+
+
+def _call_model(model: str, prompt: str, max_tokens: int, timeout: int) -> tuple[str, int, int]:
+    if model.startswith("groq/"):
+        key = _key("GROQ_API_KEY", "groq_api_key")
+        if not key:
+            raise RuntimeError("GROQ_API_KEY غير مضبوط")
+        return _call_openai_compat("https://api.groq.com/openai/v1/chat/completions", key, model[5:], prompt, max_tokens, timeout)
+    if model.startswith("gemini/"):
+        key = _key("GEMINI_API_KEY", "gemini_api_key")
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY غير مضبوط")
+        return _call_gemini(key, model[7:], prompt, max_tokens, timeout)
+    if model.startswith("openai/"):
+        key = _key("OPENAI_API_KEY", "openai_api_key")
+        if not key:
+            raise RuntimeError("OPENAI_API_KEY غير مضبوط")
+        return _call_openai_compat("https://api.openai.com/v1/chat/completions", key, model[7:], prompt, max_tokens, timeout)
+    import litellm
+
+    response = litellm.completion(
+        model=model,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        max_tokens=max_tokens,
+        timeout=timeout,
+    )
+    text = response.choices[0].message.content or ""
+    usage = getattr(response, "usage", None)
+    in_tok = getattr(usage, "prompt_tokens", None) or estimate_tokens(prompt)
+    out_tok = getattr(usage, "completion_tokens", None) or estimate_tokens(text)
+    return text, int(in_tok), int(out_tok)
+
+
+def candidate_models(tier: str) -> list[str]:
+    """Builds an ordered, deduplicated chain of live models based on which API keys are configured."""
+    s = get_settings()
+    has_groq = bool(_key("GROQ_API_KEY", "groq_api_key"))
+    has_gemini = bool(_key("GEMINI_API_KEY", "gemini_api_key"))
+    has_openai = bool(_key("OPENAI_API_KEY", "openai_api_key"))
+    has_anthropic = bool(_key("ANTHROPIC_API_KEY", "anthropic_api_key"))
+
+    out: list[str] = []
+
+    def add(m: str):
+        if m and m not in out:
+            out.append(m)
+
+    # Prefer fast, battle-tested Groq Llama models first when GROQ_API_KEY is available
+    if has_groq:
+        if tier == "fast":
+            add("groq/llama-3.1-8b-instant")
+            add("groq/llama-3.3-70b-versatile")
+        else:
+            add("groq/llama-3.3-70b-versatile")
+            add("groq/llama-3.1-8b-instant")
+
+    # Then Gemini direct REST fallback when GEMINI_API_KEY is available
+    if has_gemini:
+        add("gemini/gemini-2.5-flash")
+        add("gemini/gemini-2.0-flash")
+
+    if has_openai:
+        add("openai/gpt-4o-mini")
+
+    # Finally any custom models configured in env whose provider key is present
+    for m in s.model_list(tier):
+        if m.startswith("groq/") and not has_groq:
+            continue
+        if m.startswith("gemini/") and not has_gemini:
+            continue
+        if m.startswith("openai/") and not has_openai:
+            continue
+        if m.startswith("anthropic/") and not has_anthropic:
+            continue
+        add(m)
+
+    return out
+
+
+def probe_providers() -> dict[str, str]:
+    """Quick connectivity check for configured live AI providers (never exposes API keys)."""
+    results: dict[str, str] = {}
+    if _key("GROQ_API_KEY", "groq_api_key"):
+        try:
+            _call_model("groq/llama-3.1-8b-instant", 'Return {"ok":true}', 32, 15)
+            results["groq"] = "ok"
+        except Exception as exc:
+            results["groq"] = f"error: {str(exc)[:140]}"
+    else:
+        results["groq"] = "unconfigured"
+
+    if _key("GEMINI_API_KEY", "gemini_api_key"):
+        try:
+            _call_model("gemini/gemini-2.5-flash", 'Return {"ok":true}', 32, 15)
+            results["gemini"] = "ok"
+        except Exception as exc:
+            results["gemini"] = f"error: {str(exc)[:140]}"
+    else:
+        results["gemini"] = "unconfigured"
+
+    if _key("OPENAI_API_KEY", "openai_api_key"):
+        try:
+            _call_model("openai/gpt-4o-mini", 'Return {"ok":true}', 32, 15)
+            results["openai"] = "ok"
+        except Exception as exc:
+            results["openai"] = f"error: {str(exc)[:140]}"
+    return results
 
 
 def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, tier: str = "quality",
@@ -134,53 +319,43 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
                 ms=int((time.monotonic() - started) * 1000), ok=True)
         return data
 
-    import os
-    import litellm
-
-    last_error: AIError | None = None
-    models = list(s.model_list(tier))
-    # Auto-append reliable live fallback models for configured API keys
-    if (os.environ.get("GROQ_API_KEY") or s.groq_api_key) and "groq/llama-3.3-70b-versatile" not in models:
-        models.append("groq/llama-3.3-70b-versatile")
-    if (os.environ.get("GEMINI_API_KEY") or s.gemini_api_key) and "gemini/gemini-2.5-flash" not in models:
-        models.append("gemini/gemini-2.5-flash")
+    models = candidate_models(tier)
     req_timeout = min(s.llm_timeout_seconds, 45) if os.environ.get("VERCEL") else s.llm_timeout_seconds
+    last_error: AIError | None = None
+    errors_summary: list[str] = []
+
     for idx, model in enumerate(models):
-        # On retry after invalid JSON, reinforce JSON-only output
         msg_content = prompt if idx == 0 else (
             prompt + "\n\nCRITICAL: Return ONLY raw valid JSON matching the exact schema. No markdown fences, no commentary."
         )
         started = time.monotonic()
         try:
-            response = litellm.completion(
-                model=model,
-                messages=[
-                    {"role": "system", "content": "You are a structured JSON API for Seet, an Arabic AI marketing platform. Output ONLY valid JSON."},
-                    {"role": "user", "content": msg_content},
-                ],
-                max_tokens=max_tokens,
-                timeout=req_timeout,
-            )
-        except Exception as exc:  # provider down, rate limited, bad key: try the next model
+            text, in_tok, out_tok = _call_model(model, msg_content, max_tokens, req_timeout)
+        except Exception as exc:
             log.warning("model %s failed: %s", model, exc)
             _record(db, company_id=company_id, brand_id=brand_id, feature=feature, model=model,
                     in_tok=0, out_tok=0, cost=0.0, ms=int((time.monotonic() - started) * 1000), ok=False)
-            last_error = AIError("upstream_error", f"{model}: {exc}")
+            short = f"{model}: {str(exc)[:140]}"
+            errors_summary.append(short)
+            last_error = AIError("upstream_error", short)
             continue
-        text = response.choices[0].message.content or ""
-        usage = getattr(response, "usage", None)
-        in_tok = getattr(usage, "prompt_tokens", None) or estimate_tokens(msg_content)
-        out_tok = getattr(usage, "completion_tokens", None) or estimate_tokens(text)
+
         ms = int((time.monotonic() - started) * 1000)
-        cost = _cost(model, response, in_tok, out_tok)
+        cost = _cost(model, in_tok, out_tok)
         try:
             data = parse_json(text)
         except AIError as exc:
             _record(db, company_id=company_id, brand_id=brand_id, feature=feature, model=model,
                     in_tok=in_tok, out_tok=out_tok, cost=cost, ms=ms, ok=False)
+            errors_summary.append(f"{model}: invalid_json")
             last_error = exc
             continue
+
         _record(db, company_id=company_id, brand_id=brand_id, feature=feature, model=model,
                 in_tok=in_tok, out_tok=out_tok, cost=cost, ms=ms, ok=True)
         return data
+
+    # If all live providers failed in auto mode (e.g. quota/key revoked), surface clear detail
+    if errors_summary:
+        raise AIError("upstream_error", " | ".join(errors_summary[:2]))
     raise last_error or AIError("no_models", "مفيش موديلات متظبطة للـ AI")

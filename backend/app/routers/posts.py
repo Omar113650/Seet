@@ -95,7 +95,12 @@ def sync_post_metrics(db: Session, company_id: str, post: Post) -> tuple[dict, l
             notes.append(f"{platform}: أرقام تجريبية للمعاينة (اربط Meta الحقيقي لجلب الأرقام الفعلية)")
             continue
         try:
-            out[platform] = meta.post_metrics(platform, res["id"], decrypt(acct.access_token_enc))
+            out[platform] = meta.post_metrics(
+                platform,
+                res["id"],
+                decrypt(acct.access_token_enc),
+                direct_ig=(acct.provider == "instagram"),
+            )
         except meta.MetaError as exc:
             notes.append(f"{platform}: {exc}")
     if out:

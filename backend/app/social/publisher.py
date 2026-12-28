@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Post, SocialAccount
 from ..security import decrypt
+from ..storage import load_bytes
 from . import meta
 
 SUPPORTED_LIVE = {"facebook", "instagram"}
@@ -32,12 +33,29 @@ def publish_post(db: Session, post: Post) -> dict:
                 results[platform] = {"ok": False, "error": "مفيش صورة للبوست"}
             elif platform == "facebook":
                 token = decrypt(account.access_token_enc)
-                pid = (meta.publish_facebook_video(account.external_id, token, video, caption) if video
-                       else meta.publish_facebook(account.external_id, token, post.image_url, caption))
+                if video:
+                    pid = meta.publish_facebook_video(account.external_id, token, video, caption)
+                else:
+                    img_bytes: bytes | None = None
+                    try:
+                        img_bytes = load_bytes(post.image_url)
+                    except Exception:
+                        if "/uploads/" in (post.image_url or ""):
+                            raise meta.MetaError(
+                                "صورة البوست القديمة اتعملت قبل تحديث التخزين الدائم — اضغط «إلغاء الاعتماد» ثم «اعتمد» في تبويب المحتوى وانشره تاني."
+                            )
+                    pid = meta.publish_facebook(account.external_id, token, post.image_url, caption, image_bytes=img_bytes)
                 results[platform] = {"ok": True, "id": pid}
             else:
                 results[platform] = {"ok": True, "id": meta.publish_instagram(
-                    account.external_id, decrypt(account.access_token_enc), post.image_url, caption, post.format, video)}
+                    account.external_id,
+                    decrypt(account.access_token_enc),
+                    post.image_url,
+                    caption,
+                    post.format,
+                    video,
+                    direct_ig=(account.provider == "instagram"),
+                )}
         except meta.MetaError as exc:
             results[platform] = {"ok": False, "error": str(exc)}
     return results

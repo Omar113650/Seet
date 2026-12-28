@@ -6,6 +6,7 @@ import hmac
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
@@ -47,8 +48,31 @@ def create_app() -> FastAPI:
     app.include_router(auth.v1_router)
 
     if s.storage_backend == "local":
-        os.makedirs(s.upload_dir, exist_ok=True)
-        app.mount("/uploads", StaticFiles(directory=s.upload_dir), name="uploads")
+        try:
+            os.makedirs(s.upload_dir, exist_ok=True)
+            app.mount("/uploads", StaticFiles(directory=s.upload_dir), name="uploads")
+        except OSError:
+            pass
+
+    @app.get("/api/media/{media_key}")
+    def serve_media(media_key: str):
+        """Publicly serves persistent Postgres-backed media so Facebook & Instagram can download rendered designs."""
+        from .db import SessionLocal
+        from .models import StoredMedia
+
+        media_id = media_key.split(".", 1)[0]
+        db = SessionLocal()
+        try:
+            row = db.get(StoredMedia, media_id)
+            if not row or not row.data:
+                raise HTTPException(404, "not found")
+            return Response(
+                content=bytes(row.data),
+                media_type=row.content_type or "image/png",
+                headers={"Cache-Control": "public, max-age=31536000, immutable"},
+            )
+        finally:
+            db.close()
 
     @app.get("/api/health")
     def health():
@@ -58,6 +82,12 @@ def create_app() -> FastAPI:
         return {"ok": True, "db": "postgres" if is_postgres() else "sqlite", "ai": "live" if cur.ai_live else "mock",
                 "social": "live" if cur.social_live else "mock", "images": cur.image_backend,
                 "stock": cur.stock_backend or "off", "voice": cur.voice_backend}
+
+    @app.get("/api/health/ai")
+    def health_ai():
+        from .ai.llm import probe_providers
+
+        return {"ok": True, "providers": probe_providers()}
 
     @app.post("/api/cron/tick")
     def cron_tick(x_cron_secret: str = Header(default="")):

@@ -157,10 +157,24 @@ def post_metrics(platform: str, external_id: str, token: str, *, direct_ig: bool
 
 
 @_network_safe
-def publish_facebook(page_id: str, page_token: str, image_url: str, caption: str) -> str:
+def publish_facebook(
+    page_id: str,
+    page_token: str,
+    image_url: str,
+    caption: str,
+    *,
+    image_bytes: bytes | None = None,
+) -> str:
     with httpx.Client(timeout=60) as c:
-        data = _check(c.post(f"{_graph()}/{page_id}/photos", data={
-            "url": image_url, "caption": caption, "access_token": page_token}))
+        if image_bytes:
+            data = _check(c.post(
+                f"{_graph()}/{page_id}/photos",
+                data={"caption": caption, "access_token": page_token},
+                files={"source": ("post.png", image_bytes, "image/png")},
+            ))
+        else:
+            data = _check(c.post(f"{_graph()}/{page_id}/photos", data={
+                "url": image_url, "caption": caption, "access_token": page_token}))
     return data.get("post_id") or data.get("id", "")
 
 

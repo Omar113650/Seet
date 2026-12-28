@@ -103,8 +103,11 @@ export async function waitJob(job: Job, onTick?: (j: Job) => void, timeoutMs = 3
     onTick?.(current);
   }
   if (current.status === "failed") {
-    const code = current.error.split(":")[0];
-    throw new ApiError(500, JOB_ERRORS[code] || current.error || "العملية فشلت");
+    const idx = current.error.indexOf(":");
+    const code = idx >= 0 ? current.error.slice(0, idx) : current.error;
+    const detail = idx >= 0 ? current.error.slice(idx + 1).trim() : "";
+    const base = JOB_ERRORS[code] || current.error || "العملية فشلت";
+    throw new ApiError(500, code === "upstream_error" && detail ? `${base} (${detail.slice(0, 120)})` : base);
   }
   return current;
 }
