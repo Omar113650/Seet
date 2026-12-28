@@ -414,10 +414,68 @@ export default function SettingsPage() {
     else if (id === "facebook" || id === "meta_ads") connectMeta();
   };
 
+  const connectedPct = Math.round((accounts.length / CHANNELS.length) * 100);
+  const liveAccountsCount = accounts.filter((a) => a.provider === "meta" || a.provider === "instagram").length;
+
   return (
-    <div className="mc-layout">
-      {/* Metricool-Style Right Sidebar (RTL) */}
-      <aside className="mc-sidebar" aria-label="قائمة المنصات">
+    <div className="brands-page">
+      {/* Seet Unified Executive Hero (matches /usage & /brands) */}
+      <section className="brands-hero">
+        <div className="brands-hero-copy">
+          <p className="eyebrow">القنوات المتصلة</p>
+          <h1>ربط السوشيال ميديا والإعلانات</h1>
+          <p className="muted">
+            اربط حساباتك مرة واحدة واختار القنوات اللي عايز Seet تنشر وتقيس عليها بكل سهولة.
+          </p>
+        </div>
+        <div className="brands-hero-actions">
+          {hasMeta && (
+            <button type="button" className="btn sm outline-brand" disabled={!!busy} onClick={openPicker}>
+              <RefreshIcon size={14} />
+              <span>تغيير الصفحة</span>
+            </button>
+          )}
+          <Link href="/brands" className="btn sm">
+            <ArrowRightIcon size={14} />
+            <span>البراندات</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* 3 Seet Unified KPI Cards (exact match with /usage) */}
+      <div className="brands-stats">
+        <div className="brands-stat" style={{ animationDelay: "40ms" }}>
+          <div className="brands-stat-ic mint"><ChartIcon size={19} /></div>
+          <div style={{ flex: 1 }}>
+            <div className="brands-stat-val"><span dir="ltr">{accounts.length} / {CHANNELS.length}</span></div>
+            <div className="brands-stat-lbl">القنوات المربوطة حالياً ({connectedPct}٪)</div>
+            <div className="usage-bar" aria-hidden="true">
+              <i style={{ width: `${Math.max(connectedPct, 4)}%`, background: "linear-gradient(90deg, #38D39F, #65E7BC)" }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="brands-stat" style={{ animationDelay: "90ms" }}>
+          <div className="brands-stat-ic lilac"><SparkIcon size={19} /></div>
+          <div>
+            <div className="brands-stat-val">{liveAccountsCount}</div>
+            <div className="brands-stat-lbl">حساب حقيقي متصل بالنشر والتحليلات</div>
+          </div>
+        </div>
+
+        <div className="brands-stat" style={{ animationDelay: "140ms" }}>
+          <div className="brands-stat-ic"><ShieldCheckIcon size={19} /></div>
+          <div>
+            <div className="brands-stat-val">{status?.meta_configured ? "مفعّل" : "جاهز"}</div>
+            <div className="brands-stat-lbl">حالة الربط الرسمي بـ Meta و Instagram</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Metricool-Style Sidebar + Channel Detail Layout */}
+      <div className="mc-layout">
+        {/* Right Sidebar (RTL) */}
+        <aside className="mc-sidebar" aria-label="قائمة المنصات">
         <button
           type="button"
           className={`mc-rail-item ${selected === "summary" ? "on" : ""}`}
@@ -472,22 +530,6 @@ export default function SettingsPage() {
 
       {/* Main Content Area (exact Metricool layout) */}
       <div className="mc-main">
-        <div className="mc-top-row">
-          <div>
-            <h1>
-              {selected === "summary"
-                ? "ملخص القنوات المتصلة"
-                : selected === "admin"
-                  ? "إعدادات الأدمن والنظام"
-                  : currentChannel.label}
-            </h1>
-          </div>
-          <Link href="/brands" className="btn sm">
-            <ArrowRightIcon size={14} />
-            <span>البراندات</span>
-          </Link>
-        </div>
-
         {msg && <p className="note" style={{ color: "var(--ok-text)", borderColor: "var(--ok)" }}>{msg}</p>}
         {error && <p className="status err">{error}</p>}
 
@@ -890,6 +932,7 @@ export default function SettingsPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
