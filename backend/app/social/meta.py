@@ -35,8 +35,9 @@ def _network_safe(fn):
     return wrapper
 
 
-def _graph() -> str:
-    return f"https://graph.facebook.com/{get_settings().meta_graph_version}"
+def _graph(direct_ig: bool = False) -> str:
+    host = "graph.instagram.com" if direct_ig else "graph.facebook.com"
+    return f"https://{host}/{get_settings().meta_graph_version}"
 
 
 def _check(resp: httpx.Response) -> dict:
@@ -131,7 +132,7 @@ def assets_from_token(token: str) -> tuple[str, dict]:
 
 
 @_network_safe
-def post_metrics(platform: str, external_id: str, token: str) -> dict:
+def post_metrics(platform: str, external_id: str, token: str, *, direct_ig: bool = False) -> dict:
     """Real engagement for one published post. Missing permissions just leave fields out."""
     out: dict = {}
     with httpx.Client(timeout=30) as c:
@@ -142,10 +143,11 @@ def post_metrics(platform: str, external_id: str, token: str) -> dict:
             out["comments"] = data.get("comments", {}).get("summary", {}).get("total_count")
             out["shares"] = data.get("shares", {}).get("count", 0)
         elif platform == "instagram":
-            data = _check(c.get(f"{_graph()}/{external_id}", params={"access_token": token, "fields": "like_count,comments_count"}))
+            base = _graph(direct_ig=direct_ig)
+            data = _check(c.get(f"{base}/{external_id}", params={"access_token": token, "fields": "like_count,comments_count"}))
             out["likes"], out["comments"] = data.get("like_count"), data.get("comments_count")
             try:
-                ins = _check(c.get(f"{_graph()}/{external_id}/insights", params={"access_token": token, "metric": "reach"}))
+                ins = _check(c.get(f"{base}/{external_id}/insights", params={"access_token": token, "metric": "reach"}))
                 for row in ins.get("data", []):
                     if row.get("name") == "reach":
                         out["reach"] = (row.get("values") or [{}])[0].get("value")
@@ -172,7 +174,17 @@ def publish_facebook_video(page_id: str, page_token: str, video_url: str, captio
 
 
 @_network_safe
-def publish_instagram(ig_user_id: str, token: str, image_url: str, caption: str, fmt: str = "post", video_url: str | None = None) -> str:
+def publish_instagram(
+    ig_user_id: str,
+    token: str,
+    image_url: str,
+    caption: str,
+    fmt: str = "post",
+    video_url: str | None = None,
+    *,
+    direct_ig: bool = False,
+) -> str:
+    base = _graph(direct_ig=direct_ig)
     params = {"access_token": token}
     if video_url:  # reels (or a video story) need a public MP4 that Instagram downloads and processes
         params.update(video_url=video_url, media_type="STORIES" if fmt == "story" else "REELS")
@@ -186,9 +198,9 @@ def publish_instagram(ig_user_id: str, token: str, image_url: str, caption: str,
             params["caption"] = caption  # without a video, a reel goes out as a feed image
     tries, wait = (60, 4) if video_url else (10, 2)
     with httpx.Client(timeout=120) as c:
-        creation_id = _check(c.post(f"{_graph()}/{ig_user_id}/media", data=params))["id"]
+        creation_id = _check(c.post(f"{base}/{ig_user_id}/media", data=params))["id"]
         for _ in range(tries):  # wait until the container is ready (videos take a while)
-            status = _check(c.get(f"{_graph()}/{creation_id}", params={"fields": "status_code", "access_token": token}))
+            status = _check(c.get(f"{base}/{creation_id}", params={"fields": "status_code", "access_token": token}))
             if status.get("status_code") in (None, "FINISHED"):
                 break
             if status.get("status_code") == "ERROR":
@@ -196,7 +208,7 @@ def publish_instagram(ig_user_id: str, token: str, image_url: str, caption: str,
             time.sleep(wait)
         else:
             raise MetaError("Instagram لسه بيجهز الفيديو، هنحاول تاني")
-        data = _check(c.post(f"{_graph()}/{ig_user_id}/media_publish", data={"creation_id": creation_id, "access_token": token}))
+        data = _check(c.post(f"{base}/{ig_user_id}/media_publish", data={"creation_id": creation_id, "access_token": token}))
     return data.get("id", "")
 
 

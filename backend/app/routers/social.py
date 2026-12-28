@@ -233,6 +233,20 @@ def verify_account(account_id: str, user: User = Depends(current_user), db: Sess
             "name": acct.name,
             "message": "الحساب التجريبي شغال وجاهز للجدولة والنشر والنتائج التجريبية.",
         }
+    if acct.provider == "instagram":
+        try:
+            token = decrypt(acct.access_token_enc)
+            prof = meta.ig_profile(token)
+            uname = prof.get("username") or acct.name
+            return {
+                "ok": True,
+                "live": True,
+                "platform": "instagram",
+                "name": f"@{uname}" if uname and not str(uname).startswith("@") else uname,
+                "message": f"الاتصال المباشر بـ Instagram شغال تمام (@{str(uname).lstrip('@')}).",
+            }
+        except meta.MetaError as exc:
+            return {"ok": False, "live": True, "platform": "instagram", "name": acct.name, "message": str(exc)}
     try:
         token = decrypt(acct.access_token_enc)
         _, assets = meta.assets_from_token(token)
@@ -307,6 +321,40 @@ def meta_callback(code: str = "", state: str = "", error: str = "", db: Session 
         return RedirectResponse(f"{front}/settings?meta=error&reason={quote(str(exc)[:140])}")
     saved = save_meta_assets(db, company_id, token, assets, replace_ads=True)
     return RedirectResponse(f"{front}/settings?meta=connected&pick=1")
+
+
+@router.post("/instagram/configure")
+def configure_instagram(body: MetaConfigIn, user: User = Depends(current_user)):
+    """Saves INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET to activate standalone Instagram Login OAuth."""
+    s = get_settings()
+    if s.admin_emails.strip() and not is_admin(user):
+        raise HTTPException(403, "الإعداد ده للأدمن فقط")
+    app_id = body.app_id.strip()
+    app_secret = body.app_secret.strip()
+    if not app_id.isdigit():
+        raise HTTPException(422, "INSTAGRAM_APP_ID لازم يكون أرقام فقط من Meta for Developers")
+    if "\n" in app_secret or "\r" in app_secret:
+        raise HTTPException(422, "قيمة Instagram App Secret غير صالحة")
+    saved_file = True
+    try:
+        _write_env_values({"INSTAGRAM_APP_ID": app_id, "INSTAGRAM_APP_SECRET": app_secret})
+    except OSError:
+        saved_file = False
+    os.environ["INSTAGRAM_APP_ID"] = app_id
+    os.environ["INSTAGRAM_APP_SECRET"] = app_secret
+    get_settings.cache_clear()
+    new_s = get_settings()
+    return {
+        "ok": True,
+        "instagram_direct_configured": bool(new_s.instagram_app_id and new_s.instagram_app_secret),
+        "instagram_redirect_uri": meta.ig_redirect_uri(),
+        "persisted_to_env": saved_file,
+        "message": (
+            "تم تفعيل الربط المباشر بـ Instagram بنجاح."
+            if saved_file
+            else "تم تفعيل الإعدادات مؤقتاً — لحفظها دائماً على Vercel أضف INSTAGRAM_APP_ID و INSTAGRAM_APP_SECRET في Environment Variables."
+        ),
+    }
 
 
 @router.get("/instagram/login-url")
