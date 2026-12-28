@@ -215,7 +215,7 @@ export default function SettingsPage() {
       {/* Executive Header */}
       <section className="brands-hero">
         <div className="brands-hero-copy">
-          <p className="eyebrow">🔗 الحسابات والربط · <bdi>Seet Connect</bdi></p>
+          <p className="eyebrow">الحسابات والربط</p>
           <h1>ربط السوشيال ميديا والإعلانات</h1>
           <p className="muted">
             اربط صفحتك على Facebook وحساب Instagram و Meta Ads Manager للنشر التلقائي وسحب النتائج الحقيقية.
@@ -235,38 +235,38 @@ export default function SettingsPage() {
           <div className="brands-stat-ic"><LinkIcon size={19} /></div>
           <div>
             <div className="brands-stat-val"><span dir="ltr">{accounts.length} / {ALL_CARDS.length}</span></div>
-            <div className="brands-stat-lbl">🔗 المنصات المربوطة حالياً</div>
+            <div className="brands-stat-lbl">المنصات المربوطة حالياً</div>
           </div>
         </div>
         <div className="brands-stat" style={{ animationDelay: "90ms" }}>
           <div className="brands-stat-ic mint"><ShieldCheckIcon size={19} /></div>
           <div>
-            <div className="brands-stat-val">{status?.meta_configured ? "مفعّل ✓" : "محتاج إعداد"}</div>
-            <div className="brands-stat-lbl">📘 حالة تطبيق Meta OAuth</div>
+            <div className="brands-stat-val">{status?.meta_configured ? "مفعّل" : "محتاج إعداد"}</div>
+            <div className="brands-stat-lbl">حالة تطبيق Meta OAuth</div>
           </div>
         </div>
         <div className="brands-stat" style={{ animationDelay: "140ms" }}>
           <div className="brands-stat-ic lilac"><SparkIcon size={19} /></div>
           <div>
             <div className="brands-stat-val"><span dir="ltr">{liveSysCount} / {integrations.length || 8}</span></div>
-            <div className="brands-stat-lbl">⚡ خدمات الذكاء والربط الحية</div>
+            <div className="brands-stat-lbl">خدمات الربط المفعّلة</div>
           </div>
         </div>
       </div>
 
       {/* Clean 3-Tab Navigation */}
-      <nav className="tabs" aria-label="أقسام الربط">
+      <nav className="tabs app-tabs" aria-label="أقسام الربط">
         <button type="button" className={`tab ${tab === "accounts" ? "on" : ""}`} onClick={() => setTab("accounts")}>
           <LinkIcon size={14} />
-          <span>🔗 الحسابات ({accounts.length})</span>
+          <span>الحسابات ({accounts.length})</span>
         </button>
         <button type="button" className={`tab ${tab === "meta-setup" ? "on" : ""}`} onClick={() => setTab("meta-setup")}>
           <ShieldCheckIcon size={14} />
-          <span>⚙️ إعداد ربط Facebook {status?.meta_configured ? "✓" : ""}</span>
+          <span>إعداد ربط Facebook {status?.meta_configured ? "✓" : ""}</span>
         </button>
         <button type="button" className={`tab ${tab === "system" ? "on" : ""}`} onClick={() => setTab("system")}>
           <RefreshIcon size={14} />
-          <span>📡 حالة النظام ({liveSysCount}/{integrations.length || 8})</span>
+          <span>حالة النظام ({liveSysCount}/{integrations.length || 8})</span>
         </button>
       </nav>
 

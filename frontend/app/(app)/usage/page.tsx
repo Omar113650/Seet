@@ -116,10 +116,10 @@ export default function UsagePage() {
       {/* Clean User-Facing Hero */}
       <section className="brands-hero">
         <div className="brands-hero-copy">
-          <p className="eyebrow">📊 الاستهلاك والرصيد · <bdi>Seet</bdi></p>
+          <p className="eyebrow">الاستهلاك والرصيد</p>
           <h1>استهلاك الذكاء الاصطناعي</h1>
           <p className="muted">
-            تابع رصيدك الشهري وعدد العمليات اللي نفّذها فريق الوكلاء لمشاريعك أول بأول.
+            تابع رصيدك الشهري وعدد العمليات المنجزة لمشاريعك أول بأول.
           </p>
         </div>
         <div className="brands-hero-actions">
@@ -169,19 +169,19 @@ export default function UsagePage() {
       </div>
 
       {/* Clean Tab Bar */}
-      <nav className="tabs" aria-label="أقسام الاستهلاك">
+      <nav className="tabs app-tabs" aria-label="أقسام الاستهلاك">
         <button type="button" className={`tab ${tab === "overview" ? "on" : ""}`} onClick={() => setTab("overview")}>
           <ChartIcon size={14} />
-          <span>📊 ملخص الاستهلاك</span>
+          <span>ملخص الاستهلاك</span>
         </button>
         <button type="button" className={`tab ${tab === "logs" ? "on" : ""}`} onClick={() => setTab("logs")}>
           <RefreshIcon size={14} />
-          <span>🕒 سجل العمليات ({events.length})</span>
+          <span>سجل العمليات ({events.length})</span>
         </button>
         {isAdmin && (
           <button type="button" className={`tab ${tab === "admin" ? "on" : ""}`} onClick={() => setTab("admin")}>
             <LayersIcon size={14} />
-            <span>💼 اقتصاديات الأدمن</span>
+            <span>اقتصاديات الأدمن</span>
           </button>
         )}
       </nav>
@@ -191,7 +191,7 @@ export default function UsagePage() {
         <section className="panel">
           <div className="row" style={{ justifyContent: "space-between" }}>
             <div>
-              <h3>⚡ استهلاكك حسب الوكيل · {summary.company_name}</h3>
+              <h3>استهلاكك حسب الأداة · {summary.company_name}</h3>
               <p className="small muted">كل عملية بتنفّذها في الاستراتيجية أو الهوية أو المحتوى أو الريلز بتتسجّل هنا تلقائياً.</p>
             </div>
             <span className="tag ok">الاستهلاك الحالي: <bdi dir="ltr">{usd(summary.spent_usd)}</bdi></span>
@@ -231,7 +231,7 @@ export default function UsagePage() {
       {/* TAB 2: Clean Activity History */}
       {tab === "logs" && (
         <section className="panel">
-          <h3>🕒 سجل عمليات الذكاء الاصطناعي</h3>
+          <h3>سجل عمليات الذكاء الاصطناعي</h3>
           {events.length ? (
             <div className="tbl">
               <table>

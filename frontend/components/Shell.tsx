@@ -53,51 +53,53 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <MeCtx.Provider value={me}>
-      <header className="top-shell">
-        <div className="wrap top">
-          <Link href="/brands" aria-label="Seet" style={{ textDecoration: "none" }}>
-            <Logo size={32} />
-          </Link>
+      <div className="app-workspace">
+        <header className="top-shell">
+          <div className="wrap top">
+            <Link href="/brands" aria-label="Seet" style={{ textDecoration: "none" }}>
+              <Logo size={30} />
+            </Link>
 
-          <nav className="nav" aria-label="تنقل لوحة التحكم">
-            {nav.map((item) => (
-              <Link key={item.href} href={item.href} className={path.startsWith(item.href) ? "on" : ""}>
-                {item.icon}
-                <span>{item.label}</span>
-              </Link>
-            ))}
-          </nav>
+            <nav className="nav" aria-label="تنقل لوحة التحكم">
+              {nav.map((item) => (
+                <Link key={item.href} href={item.href} className={path.startsWith(item.href) ? "on" : ""}>
+                  {item.icon}
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </nav>
 
-          <div className="spacer" />
+            <div className="spacer" />
 
-          <div className="top-meta">
-            {health && (
-              <Link
-                href="/settings"
-                className={`pill ${health.ai === "live" || health.social === "live" ? "ok" : "warn"}`}
-                style={{ textDecoration: "none", color: "inherit" }}
-                title="اضغط لإدارة ربط السوشيال والإعدادات"
+            <div className="top-meta">
+              {health && (
+                <Link
+                  href="/settings"
+                  className={`pill ${health.ai === "live" || health.social === "live" ? "ok" : "warn"}`}
+                  style={{ textDecoration: "none", color: "inherit" }}
+                  title="حالة الربط والذكاء الاصطناعي"
+                >
+                  <span className="dot" />
+                  <span>{health.ai === "live" ? "AI متصل" : "وضع تجريبي"}</span>
+                </Link>
+              )}
+              <span className="top-company">{me.company.name}</span>
+              <ThemeToggle />
+              <button
+                className="app-logout-btn"
+                type="button"
+                onClick={() => { setToken(null); window.location.href = "/login"; }}
+                aria-label="تسجيل الخروج"
               >
-                <span className="dot" />
-                <span>AI {health.ai === "live" ? "حقيقي" : "تجريبي"} · نشر {health.social === "live" ? "حقيقي" : "تجريبي"}</span>
-              </Link>
-            )}
-            <span className="top-company">{me.company.name}</span>
-            <ThemeToggle />
-            <button
-              className="brz-login-pill top-logout"
-              type="button"
-              onClick={() => { setToken(null); window.location.href = "/login"; }}
-              aria-label="تسجيل الخروج"
-            >
-              <LogoutIcon size={14} />
-              <span>خروج</span>
-            </button>
+                <LogoutIcon size={14} />
+                <span>خروج</span>
+              </button>
+            </div>
           </div>
+        </header>
+        <div className="wrap app-container">
+          <main>{children}</main>
         </div>
-      </header>
-      <div className="wrap">
-        <main>{children}</main>
       </div>
     </MeCtx.Provider>
   );

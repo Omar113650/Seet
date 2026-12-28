@@ -54,11 +54,11 @@ export default function BrandFrame({ children }: { children: React.ReactNode }) 
     <BrandCtx.Provider value={{ brand, reload, setBrand }}>
       <div className="brand-header">
         <div>
-          <p className="eyebrow">مساحة البراند · فريق <bdi>Seet</bdi></p>
+          <p className="eyebrow">مساحة البراند</p>
           <h1>{brand.name || "براند جديد"}</h1>
         </div>
         <div className="row noprint" style={{ gap: 8 }}>
-          <Link className="btn sm outline-brand" href="/settings">
+          <Link className="btn sm" href="/settings">
             <LinkIcon size={14} />
             <span>ربط السوشيال</span>
           </Link>
@@ -69,12 +69,12 @@ export default function BrandFrame({ children }: { children: React.ReactNode }) 
         </div>
       </div>
 
-      <nav className="tabs noprint" aria-label="تبويبات البراند">
+      <nav className="tabs app-tabs noprint" aria-label="تبويبات البراند">
         {tabs.map(([suffix, label, isNew], i) => (
           <Link key={suffix} href={base + suffix} className={`tab ${path === base + suffix ? "on" : ""}`}>
             <span className="n">{String(i + 1).padStart(2, "0")}</span>
             <span>{label}</span>
-            {isNew && <span className="new-dot" title="وكيل ذكي" />}
+            {isNew && <span className="new-dot" title="أداة ذكية" />}
           </Link>
         ))}
       </nav>
