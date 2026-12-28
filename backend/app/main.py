@@ -19,7 +19,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 async def lifespan(app: FastAPI):
     init_db()
     stop = None
-    if get_settings().embedded_worker:
+    from .jobs import is_serverless
+
+    if get_settings().embedded_worker and not is_serverless():
         from .worker import start_background
 
         stop = start_background()

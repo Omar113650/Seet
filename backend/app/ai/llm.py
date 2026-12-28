@@ -134,10 +134,17 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
                 ms=int((time.monotonic() - started) * 1000), ok=True)
         return data
 
+    import os
     import litellm
 
     last_error: AIError | None = None
-    models = s.model_list(tier)
+    models = list(s.model_list(tier))
+    # Auto-append reliable live fallback models for configured API keys
+    if (os.environ.get("GROQ_API_KEY") or s.groq_api_key) and "groq/llama-3.3-70b-versatile" not in models:
+        models.append("groq/llama-3.3-70b-versatile")
+    if (os.environ.get("GEMINI_API_KEY") or s.gemini_api_key) and "gemini/gemini-2.5-flash" not in models:
+        models.append("gemini/gemini-2.5-flash")
+    req_timeout = min(s.llm_timeout_seconds, 45) if os.environ.get("VERCEL") else s.llm_timeout_seconds
     for idx, model in enumerate(models):
         # On retry after invalid JSON, reinforce JSON-only output
         msg_content = prompt if idx == 0 else (
@@ -152,7 +159,7 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
                     {"role": "user", "content": msg_content},
                 ],
                 max_tokens=max_tokens,
-                timeout=s.llm_timeout_seconds,
+                timeout=req_timeout,
             )
         except Exception as exc:  # provider down, rate limited, bad key: try the next model
             log.warning("model %s failed: %s", model, exc)

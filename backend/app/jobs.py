@@ -1,9 +1,10 @@
 """Background jobs (AI generation) and the publishing scheduler. Run by worker.py or inside the API in dev."""
 
 import logging
+import os
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .ai import images, services
@@ -18,10 +19,49 @@ log = logging.getLogger(__name__)
 MAX_PUBLISH_ATTEMPTS = 3
 
 
+def is_serverless() -> bool:
+    """True on Vercel Serverless / AWS Lambda where daemon background threads freeze after HTTP response."""
+    return bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+
+
+def execute_job_now(db: Session, job: Job) -> Job:
+    """Atomically claims a queued job and executes it inline in the current request (serverless-safe)."""
+    now = datetime.now(timezone.utc)
+    claimed = db.execute(
+        update(Job)
+        .where(Job.id == job.id, Job.status == "queued")
+        .values(status="running", started_at=now)
+    )
+    db.commit()
+    if claimed.rowcount == 0:
+        db.refresh(job)
+        return job
+    db.refresh(job)
+    try:
+        job.result = run_job(db, job)
+        job.status = "done"
+        job.error = ""
+    except AIError as exc:
+        db.rollback()
+        job = db.get(Job, job.id) or job
+        job.status, job.error = "failed", f"{exc.code}: {exc.message}"
+    except Exception as exc:
+        db.rollback()
+        log.exception("inline job %s failed", job.id)
+        job = db.get(Job, job.id) or job
+        job.status, job.error = "failed", f"internal: {exc}"
+    job.finished_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(job)
+    return job
+
+
 def enqueue(db: Session, company_id: str, kind: str, payload: dict) -> Job:
     job = Job(company_id=company_id, kind=kind, payload=payload)
     db.add(job)
     db.commit()
+    if is_serverless():
+        return execute_job_now(db, job)
     return job
 
 
