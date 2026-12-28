@@ -12,10 +12,19 @@ type ArtName =
   | "srv-strategy"
   | "srv-growth";
 
-/**
- * Renders the original crisp Brancherz-style Seet vector artwork for Hero, About, and Contact
- * (reverted per user request from the installed photorealistic JPGs).
- */
+const EDITORIAL_PHOTOS: Partial<Record<ArtName, { src: string; badge: string; caption: string }>> = {
+  "about-falcon": {
+    src: "https://images.unsplash.com/photo-1758691736872-61a1f75fe2d5?auto=format&fit=crop&w=1000&q=85",
+    badge: "Seet · 10+1 وكيل تسويق",
+    caption: "من الدراسة والاستراتيجية لحد الهوية والريلز والنشر",
+  },
+  "contact-falcon": {
+    src: "https://images.unsplash.com/photo-1526628953301-3e589a6a8b74?auto=format&fit=crop&w=1000&q=85",
+    badge: "القاهرة · الرياض · دبي",
+    caption: "فريقنا بيرد عليك خلال ساعات على استفسارات الباقات والشراكات",
+  },
+};
+
 export default function BrancherzArt({
   name,
   alt,
@@ -26,10 +35,11 @@ export default function BrancherzArt({
   className?: string;
 }) {
   const [photoReady, setPhotoReady] = useState(false);
+  const [editorialFailed, setEditorialFailed] = useState(false);
+  const editorial = EDITORIAL_PHOTOS[name];
 
   useEffect(() => {
-    // Only auto-load optional studio JPGs for service thumbnails; keep original artwork on Hero, About & Contact.
-    if (name === "hero-falcon" || name === "about-falcon" || name === "contact-falcon") {
+    if (name === "hero-falcon" || editorial) {
       setPhotoReady(false);
       return;
     }
@@ -42,7 +52,25 @@ export default function BrancherzArt({
     return () => {
       active = false;
     };
-  }, [name]);
+  }, [name, editorial]);
+
+  if (editorial && !editorialFailed) {
+    return (
+      <figure className={`brz-editorial-frame ${className}`}>
+        <img
+          src={editorial.src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setEditorialFailed(true)}
+        />
+        <figcaption className="brz-editorial-cap">
+          <span className="tag gold">{editorial.badge}</span>
+          <p>{editorial.caption}</p>
+        </figcaption>
+      </figure>
+    );
+  }
 
   if (photoReady) {
     return <img src={`/images/${name}.jpg`} alt={alt} className={className} />;

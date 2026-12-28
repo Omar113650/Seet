@@ -193,13 +193,13 @@ button { cursor: pointer; }
 
 .reveal {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.65s var(--ease-out), transform 0.65s var(--ease-out);
+  transform: translateY(22px) scale(0.985);
+  transition: opacity 0.68s var(--ease-out), transform 0.68s var(--ease-out);
   will-change: opacity, transform;
 }
 .reveal.in {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
 }
 
 /* ---------- Official Seet ("صيت") Brand Lockup ---------- */
@@ -778,14 +778,26 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
   border-bottom-color: rgba(188, 110, 204, 0.16);
   box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.75);
 }
-.brz-nav { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.brz-links { display: flex; align-items: center; gap: 30px; }
+.brz-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+}
+.brz-nav > :first-child { justify-self: start; }
+.brz-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+}
 .brz-links a {
   text-decoration: none;
   color: var(--muted);
   font-size: 14.5px;
   font-weight: 500;
-  padding-block: 6px;
+  padding: 6px 2px;
+  white-space: nowrap;
   position: relative;
   transition: color .18s var(--ease-out);
 }
@@ -804,7 +816,12 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .brz-links a:hover { color: var(--fg); }
 .brz-links a:hover::after, .brz-links a.active::after { transform: scaleX(1); }
 .brz-links a.active { color: var(--fg); font-weight: 700; }
-.brz-nav-actions { display: flex; align-items: center; gap: 10px; }
+.brz-nav-actions {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 14px;
+}
 .brz-login-pill {
   display: inline-flex;
   align-items: center;
@@ -2220,10 +2237,50 @@ main > * { animation: pageFade 0.45s var(--ease-out) both; }
   display: block;
   margin-inline: auto;
   border-radius: 26px;
-  mix-blend-mode: lighten;
 }
-:root[data-theme="light"] .brz-about-art,
-:root[data-theme="light"] .brz-contact-art { mix-blend-mode: normal; }
+.brz-editorial-frame {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 4 / 3;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(188, 110, 204, 0.36);
+  background: var(--panel);
+  box-shadow: 0 28px 60px -22px rgba(0, 0, 0, 0.85), 0 0 42px -14px rgba(193, 9, 217, 0.32);
+}
+.brz-editorial-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.6s var(--ease-out);
+}
+.brz-editorial-frame:hover img { transform: scale(1.04); }
+.brz-editorial-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 7, 7, 0.08) 35%, rgba(7, 7, 7, 0.84) 100%);
+  pointer-events: none;
+}
+.brz-editorial-cap {
+  position: absolute;
+  inset-inline: 18px;
+  bottom: 18px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.brz-editorial-cap p {
+  font-size: 14px;
+  font-weight: 600;
+  color: #F1F1F1;
+  line-height: 1.5;
+}
 
 .brz-underline-form { display: flex; flex-direction: column; gap: 26px; }
 .brz-underline-form label.f { color: var(--muted); font-size: 13px; gap: 4px; }
@@ -3102,6 +3159,142 @@ main > * { animation: pageFade 0.45s var(--ease-out) both; }
   box-shadow: 0 16px 34px -18px rgba(193, 9, 217, 0.42);
 }
 
+.usage-bar {
+  margin-top: 6px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.usage-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand-grad);
+  transition: width 0.5s var(--ease-out);
+}
+.usage-market-card {
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.22s var(--ease-out), border-color 0.22s var(--ease-out);
+}
+.usage-market-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--line-strong);
+}
+.usage-margin-val {
+  font-family: var(--f-head);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.usage-details {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.usage-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--fg);
+}
+
+/* ---------- Global Premium Micro-Animations (GPU-only) ---------- */
+@keyframes seetHeroFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@keyframes seetFaqIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes seetPanelIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes seetShimmerText {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Living Hero Mascot */
+.brz-hero-art {
+  animation: seetHeroFloat 6.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Smooth Dashboard Page & Panel Entrance */
+main > .panel,
+main > .brand-header,
+main > .tabs,
+main > .grid2,
+main > .grid3 {
+  animation: seetPanelIn 0.45s var(--ease-out) both;
+}
+main > :nth-child(2) { animation-delay: 45ms; }
+main > :nth-child(3) { animation-delay: 90ms; }
+main > :nth-child(4) { animation-delay: 135ms; }
+
+/* Tactile Buttons & Sheen Sweep on Primary CTAs */
+.btn.primary {
+  position: relative;
+  overflow: hidden;
+}
+.btn.primary::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(180%) skewX(-20deg);
+  pointer-events: none;
+}
+.btn.primary:hover::before {
+  animation: brandsSheen 0.8s var(--ease-out);
+}
+.btn:active,
+.tab:active,
+.chip:active {
+  transform: scale(0.975) !important;
+}
+
+/* Interactive Cards & KPI Lift */
+.kpi > div,
+.namecard,
+.who-card {
+  transition: transform 0.24s var(--ease-out), border-color 0.24s var(--ease-out), box-shadow 0.24s var(--ease-out);
+}
+.kpi > div:hover,
+.namecard:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: 0 12px 28px -16px rgba(193, 9, 217, 0.35);
+}
+.who-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 48px -22px rgba(193, 9, 217, 0.38);
+}
+.seet-stat-val {
+  background-size: 200% auto;
+  animation: seetShimmerText 6s ease-in-out infinite;
+}
+.lp-faq details[open] p {
+  animation: seetFaqIn 0.28s var(--ease-out) both;
+}
+.nav a {
+  transition: color 0.18s var(--ease-out), background 0.18s var(--ease-out), transform 0.18s var(--ease-out), box-shadow 0.22s var(--ease-out);
+}
+.nav a:hover { transform: translateY(-1px); }
+
 /* ---------- Teleprompter (Nymera Mulberry Accents) ---------- */
 .prompter { position: fixed; inset: 0; z-index: 50; background: #070707; color: #F1F1F1; display: flex; flex-direction: column; }
 .prompter-cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
@@ -3145,6 +3338,7 @@ main > * { animation: pageFade 0.45s var(--ease-out) both; }
 .takes video { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 9 / 16; object-fit: cover; }
 
 @media (max-width: 900px) {
+  .brz-nav { display: flex; justify-content: space-between; gap: 12px; }
   .brz-links, .brz-nav-cta { display: none; }
   .pub-burger { display: grid; }
   .brz-hero {
