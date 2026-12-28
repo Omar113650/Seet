@@ -52,10 +52,10 @@ const fmtLocal = (iso: string) => {
   return new Date(s).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
 };
 
-const MARKET_META: Record<string, { label: string; flag: string }> = {
-  EG: { label: "مصر", flag: "🇪🇬" },
-  SA: { label: "السعودية", flag: "🇸🇦" },
-  AE: { label: "الإمارات", flag: "🇦🇪" },
+const MARKET_META: Record<string, { label: string }> = {
+  EG: { label: "مصر" },
+  SA: { label: "السعودية" },
+  AE: { label: "الإمارات" },
 };
 
 const ASSUMPTIONS: [string, string][] = [
@@ -270,18 +270,18 @@ export default function UsagePage() {
         <>
           {econ && (
             <section className="panel">
-              <h3>💰 هامش الربح حسب السوق (خاص بالأدمن)</h3>
+              <h3>هامش الربح حسب السوق (خاص بالأدمن)</h3>
               <p className="small muted">
                 تكلفة شهرية لكل عميل <bdi dir="ltr">{usd(econ.monthly_cost_usd)}</bdi> (نصوص <bdi dir="ltr">{usd(econ.monthly_ai_usd)}</bdi> + صور <bdi dir="ltr">{usd(econ.monthly_images_usd)}</bdi>) · إعداد <bdi dir="ltr">{usd(econ.setup_cost_usd)}</bdi>.
               </p>
               <div className="grid3">
                 {econ.markets.map((m) => {
-                  const meta = MARKET_META[m.market] || { label: m.market, flag: "🌍" };
+                  const meta = MARKET_META[m.market] || { label: m.market };
                   const pct = Math.round(m.gross_margin_pct);
                   return (
                     <div key={m.market} className="usage-market-card">
                       <div className="row" style={{ justifyContent: "space-between" }}>
-                        <b>{meta.flag} {meta.label}</b>
+                        <b>{meta.label}</b>
                         <span className="tag ok" dir="ltr">{m.price} {m.currency}</span>
                       </div>
                       <div className="usage-margin-val" style={{ color: "var(--ok-text)" }}>{pct}٪</div>
@@ -294,7 +294,7 @@ export default function UsagePage() {
               </div>
 
               <details className="usage-details">
-                <summary>⚙️ تعديل الافتراضات وأسعار الباقات</summary>
+                <summary>تعديل الافتراضات وأسعار الباقات</summary>
                 <div className="grid3" style={{ marginTop: 14 }}>
                   {ASSUMPTIONS.map(([k, label]) => (
                     <label key={k} className="f">{label}
@@ -314,7 +314,7 @@ export default function UsagePage() {
 
           {all && (
             <section className="panel">
-              <h3>🏢 استهلاك كل الشركات</h3>
+              <h3>استهلاك كل الشركات</h3>
               <div className="tbl">
                 <table>
                   <thead>

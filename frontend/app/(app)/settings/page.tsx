@@ -38,13 +38,13 @@ const META_RESULT: Record<string, string> = {
   error: "Meta رفضت الربط",
 };
 
-const PLATFORM_META: Record<string, { emoji: string; desc: string }> = {
-  instagram: { emoji: "📸", desc: "نشر بوستات وريلز وستوريز وجلب التفاعل تلقائياً" },
-  facebook: { emoji: "📘", desc: "نشر وجدولة على صفحتك وقراءة الإعجابات والتعليقات" },
-  meta_ads: { emoji: "🎯", desc: "إنشاء حملات موقوفة (PAUSED) ومتابعة الأداء والعائد" },
-  tiktok: { emoji: "🎵", desc: "نشر الريلز القصيرة ومزامنة المشاهدات" },
-  snapchat: { emoji: "👻", desc: "ستوريز وحملات سريعة لجمهور الخليج ومصر" },
-  x: { emoji: "𝕏", desc: "تغريدات سريعة ومتابعة التريندات اليومية" },
+const PLATFORM_META: Record<string, { desc: string }> = {
+  instagram: { desc: "نشر بوستات وريلز وستوريز وجلب التفاعل تلقائياً" },
+  facebook: { desc: "نشر وجدولة على صفحتك وقراءة الإعجابات والتعليقات" },
+  meta_ads: { desc: "إنشاء حملات موقوفة (PAUSED) ومتابعة الأداء والعائد" },
+  tiktok: { desc: "نشر الريلز القصيرة ومزامنة المشاهدات" },
+  snapchat: { desc: "ستوريز وحملات سريعة لجمهور الخليج ومصر" },
+  x: { desc: "تغريدات سريعة ومتابعة التريندات اليومية" },
 };
 
 const ALL_CARDS = [
@@ -107,7 +107,7 @@ export default function SettingsPage() {
   const switchMetaAssets = () => run("switch-meta", async () => {
     if (!selPage) return;
     await api("/api/social/meta/select", { body: { page_id: selPage, ad_account_id: selAd } });
-    setMsg("✅ تم تحديث الصفحة وحساب الإعلانات المربوطين بنجاح.");
+    setMsg("تم تحديث الصفحة وحساب الإعلانات المربوطين بنجاح.");
     await load();
   });
 
@@ -156,8 +156,8 @@ export default function SettingsPage() {
     e.preventDefault();
     await run("token", async () => {
       const saved = await api<SocialAccount[]>("/api/social/meta/token", { body: { token } });
-      const labels = saved.map((a) => `${a.platform === "instagram" ? "📸 Instagram" : a.platform === "meta_ads" ? "🎯 Meta Ads" : "📘 Facebook"} (${a.name})`);
-      setMsg(`✅ تم الربط الحقيقي بنجاح: ${labels.join(" · ")}`);
+      const labels = saved.map((a) => `${a.platform === "instagram" ? "Instagram" : a.platform === "meta_ads" ? "Meta Ads" : "Facebook"} (${a.name})`);
+      setMsg(`تم الربط الحقيقي بنجاح: ${labels.join(" · ")}`);
       setTokenText("");
       setShowQuickToken(false);
       await load();
@@ -167,21 +167,21 @@ export default function SettingsPage() {
 
   const connectEnvToken = () => run("env-token", async () => {
     const saved = await api<SocialAccount[]>("/api/social/meta/connect-env", { method: "POST" });
-    const labels = saved.map((a) => `${a.platform === "instagram" ? "📸 Instagram" : a.platform === "meta_ads" ? "🎯 Meta Ads" : "📘 Facebook"} (${a.name})`);
-    setMsg(`✅ تم الربط الفوري بنجاح: ${labels.join(" · ")}`);
+    const labels = saved.map((a) => `${a.platform === "instagram" ? "Instagram" : a.platform === "meta_ads" ? "Meta Ads" : "Facebook"} (${a.name})`);
+    setMsg(`تم الربط الفوري بنجاح: ${labels.join(" · ")}`);
     await load();
   });
 
   const connectMockAll = () => run("all", async () => {
     await api("/api/social/mock/connect-all", { method: "POST" });
     await load();
-    setMsg("✅ اتربطت حسابات Facebook و Instagram و Meta Ads التجريبية!");
+    setMsg("اتربطت حسابات Facebook و Instagram و Meta Ads التجريبية.");
   });
 
   const connectMock = (platform: string) => run(`mock-${platform}`, async () => {
     await api("/api/social/mock/connect", { body: { platform } });
     await load();
-    setMsg("✅ تم ربط الحساب التجريبي.");
+    setMsg("تم ربط الحساب التجريبي.");
   });
 
   const disconnect = (id: string) => run(`del-${id}`, async () => {
@@ -281,11 +281,11 @@ export default function SettingsPage() {
               <div style={{ maxWidth: 620 }}>
                 <div className="row" style={{ gap: 8, marginBottom: 8 }}>
                   <span className={`tag ${status?.meta_configured ? "ok" : "gold"}`}>
-                    {status?.meta_configured ? "🟢 ربط رسمي مفعّل" : "⚙️ OAuth جاهز للتفعيل"}
+                    {status?.meta_configured ? "ربط رسمي مفعّل" : "OAuth جاهز للتفعيل"}
                   </span>
-                  {liveCount > 0 && <span className="tag ok">✅ {liveCount} حساب حقيقي متصل</span>}
+                  {liveCount > 0 && <span className="tag ok">{liveCount} حساب حقيقي متصل</span>}
                 </div>
-                <h2 style={{ fontSize: 22 }}>🚀 اربط صفحات Facebook و Instagram بضغطة واحدة</h2>
+                <h2 style={{ fontSize: 22 }}>اربط صفحات Facebook و Instagram بضغطة واحدة</h2>
                 <p className="small muted" style={{ marginTop: 6 }}>
                   {status?.meta_configured
                     ? "اضغط «اربط بحساب Facebook» لتسجيل الدخول الرسمي، أو استخدم «ربط سريع بالتوكن» للربط الفوري فوراً."
@@ -299,7 +299,7 @@ export default function SettingsPage() {
                 </button>
                 {status?.has_env_token && (
                   <button className="btn outline-brand" type="button" disabled={!!busy} onClick={connectEnvToken}>
-                    <span>{busy === "env-token" ? "جاري الربط..." : "⚡ ربط فوري بالتوكن المحفوظ"}</span>
+                    <span>{busy === "env-token" ? "جاري الربط..." : "ربط فوري بالتوكن المحفوظ"}</span>
                   </button>
                 )}
                 <button
@@ -308,7 +308,7 @@ export default function SettingsPage() {
                   disabled={!!busy}
                   onClick={() => setShowQuickToken(!showQuickToken)}
                 >
-                  <span>🔑 ربط بتوكن آخر</span>
+                  <span>ربط بتوكن آخر</span>
                 </button>
                 {!status?.live && (
                   <button className="btn sm" type="button" disabled={!!busy} onClick={connectMockAll}>
@@ -321,7 +321,7 @@ export default function SettingsPage() {
             {showQuickToken && (
               <form className="connect-token-box" onSubmit={connectToken}>
                 <div className="row" style={{ justifyContent: "space-between" }}>
-                  <b className="small">🔐 ربط فوري بتوكن Meta (مشفّر بـ Fernet — بيجيب صفحتك و Instagram و Meta Ads تلقائياً)</b>
+                  <b className="small">ربط فوري بتوكن Meta (مشفّر بـ Fernet — بيجيب صفحتك و Instagram و Meta Ads تلقائياً)</b>
                   <button type="button" className="brand-del-btn" onClick={() => setShowQuickToken(false)} aria-label="إغلاق">
                     <CloseIcon size={14} />
                   </button>
@@ -338,7 +338,7 @@ export default function SettingsPage() {
                     autoComplete="off"
                   />
                   <button className="btn primary" type="submit" disabled={!!busy || token.trim().length < 20}>
-                    {busy === "token" ? "جاري الربط..." : "ربط الصفحة الآن ✓"}
+                    {busy === "token" ? "جاري الربط..." : "ربط الصفحة الآن"}
                   </button>
                 </div>
               </form>
@@ -348,13 +348,13 @@ export default function SettingsPage() {
           {(metaPages.length > 1 || metaAds.length > 1) && (
             <section className="panel">
               <div>
-                <p className="eyebrow">🎛️ اختيار الأصول المربوطة · Meta Assets</p>
+                <p className="eyebrow">اختيار الأصول المربوطة · Meta Assets</p>
                 <h3>اختر الصفحة وحساب الإعلانات النشطين</h3>
                 <p className="small muted">حساب Facebook بتاعك عنده أكتر من صفحة أو حساب إعلانات — حدد اللي عايز Seet تنشر وتقيس عليه.</p>
               </div>
               <div className="grid2">
                 {metaPages.length > 0 && (
-                  <label className="f">📘 صفحة Facebook (+ Instagram المرتبط بها)
+                  <label className="f">صفحة Facebook (+ Instagram المرتبط بها)
                     <select value={selPage} onChange={(e) => setSelPage(e.target.value)}>
                       {metaPages.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -365,7 +365,7 @@ export default function SettingsPage() {
                   </label>
                 )}
                 {metaAds.length > 0 && (
-                  <label className="f">🎯 حساب الإعلانات (Meta Ads)
+                  <label className="f">حساب الإعلانات (Meta Ads)
                     <select value={selAd} onChange={(e) => setSelAd(e.target.value)}>
                       {metaAds.map((ad) => (
                         <option key={ad.id} value={ad.id}>{ad.name} ({ad.currency || ad.id})</option>
@@ -385,7 +385,7 @@ export default function SettingsPage() {
           <section className="panel">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div>
-                <h3>🌐 المنصات والحسابات</h3>
+                <h3>المنصات والحسابات</h3>
                 <p className="small muted">النشر المباشر والإعلانات شغّالين بالكامل على Facebook و Instagram و Meta Ads Manager.</p>
               </div>
               <span className="tag gold">{accounts.length} من {ALL_CARDS.length} متصلة</span>
@@ -393,7 +393,7 @@ export default function SettingsPage() {
             <div className="grid3">
               {ALL_CARDS.map((pl) => {
                 const a = byPlatform(pl.id);
-                const metaInfo = PLATFORM_META[pl.id] || { emoji: "🔗", desc: "" };
+                const metaInfo = PLATFORM_META[pl.id] || { desc: "" };
                 const canMock = status && !status.live;
                 const isMetaPlatform = pl.id === "facebook" || pl.id === "instagram" || pl.id === "meta_ads";
                 const v = a ? verifyMsg[a.id] : null;
@@ -405,7 +405,6 @@ export default function SettingsPage() {
                       </span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <b style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span>{metaInfo.emoji}</span>
                           <span>{pl.label}</span>
                         </b>
                         <p className="small muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -414,7 +413,7 @@ export default function SettingsPage() {
                       </div>
                       {a ? (
                         <span className={`tag ${a.provider === "meta" ? "ok" : "gold"}`}>
-                          {a.provider === "meta" ? "متصل ✓" : "تجريبي"}
+                          {a.provider === "meta" ? "متصل" : "تجريبي"}
                         </span>
                       ) : isMetaPlatform ? (
                         <span className="tag">جاهز للربط</span>
@@ -448,10 +447,10 @@ export default function SettingsPage() {
                       ) : isMetaPlatform ? (
                         <>
                           <button className="btn sm primary" type="button" disabled={!!busy} onClick={connectMeta}>
-                            🔗 اربط
+                            اربط
                           </button>
                           <button className="btn sm" type="button" disabled={!!busy} onClick={() => setShowQuickToken(true)}>
-                            ⚡ بالتوكن
+                            بالتوكن
                           </button>
                           {canMock && (
                             <button className="btn sm" type="button" disabled={!!busy} onClick={() => connectMock(pl.id)}>
@@ -464,7 +463,7 @@ export default function SettingsPage() {
                           تجريبي
                         </button>
                       ) : (
-                        <span className="small muted">🔜 قريباً في التحديث القادم</span>
+                        <span className="small muted">قريباً في التحديث القادم</span>
                       )}
                     </div>
                   </div>
@@ -480,23 +479,23 @@ export default function SettingsPage() {
         <section className="panel" style={{ maxWidth: 820 }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
             <div>
-              <h2>⚙️ تفعيل تسجيل الدخول الرسمي بـ Facebook (OAuth)</h2>
+              <h2>تفعيل تسجيل الدخول الرسمي بـ Facebook (OAuth)</h2>
               <p className="small muted" style={{ marginTop: 4 }}>
                 لو ظهرت رسالة <b>«Can&apos;t load URL: The domain isn&apos;t included in the app&apos;s domains»</b> — أضف الدومينين ورابط الـ Redirect دول في تطبيق Meta مرة واحدة بس.
               </p>
             </div>
             <span className={`tag ${status?.meta_configured ? "ok" : "warn"}`}>
-              {status?.meta_configured ? "مفعّل ✓" : "غير مضبوط"}
+              {status?.meta_configured ? "مفعّل" : "غير مضبوط"}
             </span>
           </div>
 
           <div className="card" style={{ gap: 10 }}>
-            <b className="small">1️⃣ في Meta for Developers → Settings → Basic → App Domains (انسخ واضيف الدومينين):</b>
+            <b className="small">1. في Meta for Developers → Settings → Basic → App Domains (انسخ واضيف الدومينين):</b>
             <div className="row" style={{ gap: 8, background: "var(--panel2)", padding: "9px 12px", borderRadius: 12, border: "1px solid var(--line)" }}>
               <code dir="ltr" style={{ flex: 1, fontSize: 13 }}>{apiHost}</code>
               <button type="button" className="btn sm" onClick={() => copyVal(apiHost, "api")}>
                 {copiedKey === "api" ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                <span>{copiedKey === "api" ? "اتنسخ ✓" : "نسخ"}</span>
+                <span>{copiedKey === "api" ? "اتنسخ" : "نسخ"}</span>
               </button>
             </div>
             {appHost !== apiHost && (
@@ -504,19 +503,19 @@ export default function SettingsPage() {
                 <code dir="ltr" style={{ flex: 1, fontSize: 13 }}>{appHost}</code>
                 <button type="button" className="btn sm" onClick={() => copyVal(appHost, "app")}>
                   {copiedKey === "app" ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                  <span>{copiedKey === "app" ? "اتنسخ ✓" : "نسخ"}</span>
+                  <span>{copiedKey === "app" ? "اتنسخ" : "نسخ"}</span>
                 </button>
               </div>
             )}
           </div>
 
           <div className="card" style={{ gap: 10 }}>
-            <b className="small">2️⃣ في Facebook Login → Settings → Valid OAuth Redirect URIs:</b>
+            <b className="small">2. في Facebook Login → Settings → Valid OAuth Redirect URIs:</b>
             <div className="row" style={{ gap: 8, background: "var(--panel2)", padding: "9px 12px", borderRadius: 12, border: "1px solid var(--line)" }}>
               <code dir="ltr" style={{ flex: 1, fontSize: 13, overflowX: "auto" }}>{redirectUri}</code>
               <button type="button" className="btn sm" onClick={() => copyVal(redirectUri, "uri")}>
                 {copiedKey === "uri" ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                <span>{copiedKey === "uri" ? "اتنسخ ✓" : "نسخ الرابط"}</span>
+                <span>{copiedKey === "uri" ? "اتنسخ" : "نسخ الرابط"}</span>
               </button>
             </div>
           </div>
@@ -560,7 +559,7 @@ export default function SettingsPage() {
           </form>
 
           <details style={{ marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
-            <summary>⚡ خيار الربط السريع بتوكن Meta مباشرة</summary>
+            <summary>خيار الربط السريع بتوكن Meta مباشرة</summary>
             <form className="row" onSubmit={connectToken} style={{ marginTop: 12 }}>
               <input
                 type="password"
@@ -585,7 +584,7 @@ export default function SettingsPage() {
         <section className="panel">
           <div className="row" style={{ justifyContent: "space-between" }}>
             <div>
-              <h2>📡 حالة التكاملات والربط الخارجي</h2>
+              <h2>حالة التكاملات والربط الخارجي</h2>
               <p className="small muted">متابعة كل الخدمات الخارجية في <bdi>Seet</bdi> والمفاتيح المفعّلة على السيرفر.</p>
             </div>
             <span className="tag ok">

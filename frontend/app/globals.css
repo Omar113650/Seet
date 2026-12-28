@@ -3275,44 +3275,47 @@ main > :nth-child(4) { animation-delay: 135ms; }
 }
 .nav a:hover { transform: translateY(-1px); }
 
-/* ---------- Calm Studio-Grade Logged-In Workspace (.app-workspace) ---------- */
+/* ---------- Calm Studio-Grade Logged-In Workspace (.app-workspace) ----------
+   Calibrated directly from the Landing Page Nymera palette:
+   #070707 Vampire Black · #211A24 Raisin Black · #635766 Granite Gray ·
+   #9E9E9E Spanish Gray · #F1F1F1 Anti-Flash White · #BC6ECC Rich Lilac · #C109D9 Vivid Mulberry */
 .app-workspace {
-  --bg: #0B0B0F;
-  --surface: #121218;
-  --panel: #16161E;
-  --panel-elev: #1C1C26;
-  --panel2: #111117;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.14);
-  --fg: #F4F4F7;
-  --muted: #9898A8;
-  --brand: #9333EA;
-  --brand-2: #A855F7;
-  --brand-text: #C084FC;
-  --brand-soft: rgba(147, 51, 234, 0.12);
-  --brand-grad: linear-gradient(135deg, #7E22CE 0%, #9333EA 52%, #A855F7 100%);
+  --bg: #09070B;
+  --surface: #110D14;
+  --panel: #16111B;
+  --panel-elev: #1F1824;
+  --panel2: #0E0A11;
+  --line: rgba(241, 241, 241, 0.08);
+  --line-strong: rgba(188, 110, 204, 0.22);
+  --fg: #F1F1F1;
+  --muted: #9E94A4;
+  --brand: #A812BF;
+  --brand-2: #BC6ECC;
+  --brand-text: #D391E0;
+  --brand-soft: rgba(193, 9, 217, 0.11);
+  --brand-grad: linear-gradient(135deg, #9A09AE 0%, #B70ECE 52%, #BC6ECC 100%);
   min-height: 100vh;
   margin-inline: -16px;
   padding-inline: 16px;
   background:
-    radial-gradient(640px 320px at 85% -40px, rgba(147, 51, 234, 0.07), transparent 72%),
+    radial-gradient(640px 320px at 85% -40px, rgba(193, 9, 217, 0.075), transparent 72%),
     var(--bg);
 }
 :root[data-theme="light"] .app-workspace {
-  --bg: #F7F7FA;
+  --bg: #F6F4F8;
   --surface: #FFFFFF;
   --panel: #FFFFFF;
   --panel-elev: #FFFFFF;
-  --panel2: #F2F2F7;
-  --line: rgba(15, 23, 42, 0.08);
-  --line-strong: rgba(15, 23, 42, 0.15);
-  --fg: #0F172A;
-  --muted: #64748B;
-  --brand: #7E22CE;
-  --brand-2: #9333EA;
-  --brand-text: #7E22CE;
-  --brand-soft: rgba(126, 34, 206, 0.08);
-  --brand-grad: linear-gradient(135deg, #6B21A8 0%, #7E22CE 55%, #9333EA 100%);
+  --panel2: #EFEBF3;
+  --line: rgba(33, 26, 36, 0.09);
+  --line-strong: rgba(99, 87, 102, 0.26);
+  --fg: #140F17;
+  --muted: #635766;
+  --brand: #9A08AE;
+  --brand-2: #B70ECE;
+  --brand-text: #8A069C;
+  --brand-soft: rgba(193, 9, 217, 0.08);
+  --brand-grad: linear-gradient(135deg, #8A069C 0%, #B30CCA 56%, #BC6ECC 100%);
   background: var(--bg);
 }
 
@@ -3336,16 +3339,16 @@ main > :nth-child(4) { animation-delay: 135ms; }
 }
 .app-workspace .nav a:hover {
   color: var(--fg);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(241, 241, 241, 0.05);
 }
 :root[data-theme="light"] .app-workspace .nav a:hover {
-  background: rgba(15, 23, 42, 0.05);
+  background: rgba(33, 26, 36, 0.05);
 }
 .app-workspace .nav a.on {
   color: var(--fg);
   background: var(--panel-elev);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 10px rgba(7, 7, 7, 0.26);
 }
 .app-logout-btn {
   display: inline-flex;
@@ -3367,7 +3370,7 @@ main > :nth-child(4) { animation-delay: 135ms; }
 }
 .app-container { max-width: 1160px; }
 
-/* Linear/Vercel-style crisp underline tabs inside the workspace */
+/* Crisp underline tabs inside the workspace */
 .app-workspace .tabs {
   gap: 4px;
   padding: 0;
@@ -3385,7 +3388,7 @@ main > :nth-child(4) { animation-delay: 135ms; }
 }
 .app-workspace .tab:hover {
   color: var(--fg);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(241, 241, 241, 0.035);
   transform: none;
 }
 .app-workspace .tab.on {
@@ -3396,16 +3399,16 @@ main > :nth-child(4) { animation-delay: 135ms; }
 }
 .app-workspace .tab.on .n { color: var(--brand-text); }
 
-/* Calm surfaces & buttons inside workspace (zero neon fatigue) */
+/* Calm Nymera surfaces & buttons inside workspace (same brand DNA, zero neon fatigue) */
 .app-workspace .panel {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 22px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 1px 2px rgba(7, 7, 7, 0.28);
 }
 .app-workspace .panel.agent {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--panel-elev) 90%, var(--brand) 6%) 0%, var(--panel) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel-elev) 90%, var(--brand) 7%) 0%, var(--panel) 100%);
   border-color: var(--line-strong);
 }
 .app-workspace .brands-hero {
@@ -3413,12 +3416,12 @@ main > :nth-child(4) { animation-delay: 135ms; }
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 22px 24px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 1px 2px rgba(7, 7, 7, 0.28);
 }
 .app-workspace .brands-hero::before {
-  background: radial-gradient(circle, rgba(147, 51, 234, 0.14) 0%, transparent 72%);
+  background: radial-gradient(circle, rgba(193, 9, 217, 0.12) 0%, transparent 72%);
 }
-.app-workspace .brands-hero::after { opacity: 0.45; }
+.app-workspace .brands-hero::after { opacity: 0.42; }
 .app-workspace .brands-stat {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -3427,18 +3430,18 @@ main > :nth-child(4) { animation-delay: 135ms; }
 .app-workspace .brands-stat:hover {
   transform: translateY(-2px);
   border-color: var(--line-strong);
-  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 24px -16px rgba(7, 7, 7, 0.55);
 }
 .app-workspace .brand-card {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 10px rgba(7, 7, 7, 0.24);
 }
 .app-workspace .brand-card:hover {
   transform: translateY(-3px);
   border-color: var(--line-strong);
-  box-shadow: 0 16px 32px -18px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 16px 32px -18px rgba(7, 7, 7, 0.6);
 }
 .app-workspace .btn {
   border-radius: 10px;
@@ -3447,17 +3450,17 @@ main > :nth-child(4) { animation-delay: 135ms; }
   background: var(--surface);
 }
 .app-workspace .btn.primary {
-  background: var(--brand);
-  color: #FFFFFF;
+  background: var(--brand-grad);
+  color: #F1F1F1;
   border-color: transparent;
-  box-shadow: 0 6px 18px -8px rgba(147, 51, 234, 0.72);
+  box-shadow: 0 6px 18px -8px rgba(193, 9, 217, 0.62);
 }
 .app-workspace .btn.primary:hover {
-  background: var(--brand-2);
-  box-shadow: 0 8px 22px -8px rgba(168, 85, 247, 0.8);
+  filter: brightness(1.07);
+  box-shadow: 0 10px 24px -8px rgba(193, 9, 217, 0.72);
 }
 .app-workspace .btn.outline-brand {
-  border-color: rgba(168, 85, 247, 0.42);
+  border-color: rgba(188, 110, 204, 0.42);
   color: var(--brand-text);
 }
 .app-workspace .btn.outline-brand:hover {
@@ -3492,7 +3495,7 @@ main > :nth-child(4) { animation-delay: 135ms; }
 .app-workspace select:focus,
 .app-workspace textarea:focus {
   border-color: var(--brand-2);
-  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.16);
+  box-shadow: 0 0 0 3px rgba(188, 110, 204, 0.18);
 }
 
 /* ---------- Teleprompter (Nymera Mulberry Accents) ---------- */
