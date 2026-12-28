@@ -7,7 +7,7 @@ import { api, ApiError, getToken, setToken } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
-import { ChartIcon, LayersIcon, LinkIcon, LogoutIcon } from "./UiIcons";
+import { ChartIcon, LayersIcon, LinkIcon, LogoutIcon, SparkIcon } from "./UiIcons";
 
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx);
@@ -48,6 +48,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const nav = [
     { href: "/brands", label: "البراندات", icon: <LayersIcon size={15} /> },
     { href: "/settings", label: "ربط السوشيال", icon: <LinkIcon size={15} /> },
+    { href: "/ads", label: "الإعلانات", icon: <SparkIcon size={15} /> },
     { href: "/usage", label: me.is_admin ? "الاستهلاك والهامش" : "الاستهلاك", icon: <ChartIcon size={15} /> },
   ];
 
