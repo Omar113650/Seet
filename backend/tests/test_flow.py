@@ -84,7 +84,7 @@ def test_full_flow(client):
     s = client.get("/api/usage/summary", headers=h).json()
     assert {f["feature"] for f in s["by_feature"]} == {"dna", "calendar", "regen", "ads"}
     econ = client.post("/api/usage/economics", headers=h, json={}).json()
-    assert {m["market"] for m in econ["markets"]} == {"EG", "SA"}
+    assert {m["market"] for m in econ["markets"]} == {"EG", "SA", "AE"}
     assert econ["monthly_cost_usd"] > 0
 
 

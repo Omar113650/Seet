@@ -159,7 +159,9 @@ def ads_plan(platforms: list[str], market: str = "EG", idea: str = "", brand_nam
 
 
 def _design(i: int, vertical: str = "") -> dict:
-    layouts = ["photo_overlay", "bold", "photo_split", "offer", "minimal", "quote"]
+    from .templates import pack
+
+    layouts = pack(vertical)["templates"]
     layout = layouts[i % len(layouts)]
     vq = {
         "restaurants": "specialty coffee and fresh croissant on warm wooden cafe table, soft morning daylight",
@@ -169,7 +171,7 @@ def _design(i: int, vertical: str = "") -> dict:
     }.get(vertical, "modern bright brand workspace, clean minimal composition, soft daylight")
     return {
         "subheadline": "جودة مظبوطة وسرعة في كل طلب",
-        "badge": "خصم 20%" if layout == "offer" else "",
+        "badge": "خصم 20%" if layout in ("ticket", "price") else "",
         "layout": layout,
         "visual_prompt": vq,
     }

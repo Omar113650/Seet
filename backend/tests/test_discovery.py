@@ -5,6 +5,7 @@ import base64
 import httpx
 import pytest
 
+from app.ai.catalog import PHOTO_LAYOUTS
 from app import jobs
 from app.ai import images, prompts, services, website
 from app.config import get_settings
@@ -135,7 +136,7 @@ def test_free_photo_providers(client, monkeypatch):
     run_job(client, h, client.post(f"/api/posts/{post['id']}/background", headers=h, json={"source": "stock", "prompt": "car showroom"}).json())
     p = next(x for x in client.get(f"/api/brands/{post['brand_id']}/posts?month=2026-11", headers=h).json() if x["id"] == post["id"])
     assert p["bg_url"].endswith(".jpg") and p["design"]["photo_credit"]["name"] == "Ali"
-    assert p["design"]["layout"] in ("photo_overlay", "photo_split")
+    assert p["design"]["layout"] in PHOTO_LAYOUTS
 
 
 def test_stock_without_key_explains(client, monkeypatch):

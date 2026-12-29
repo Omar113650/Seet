@@ -7,7 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..ai import timing
-from ..ai.catalog import LAYOUTS
+from ..ai import designs
+from ..ai.catalog import LAYOUTS, PHOTO_LAYOUTS
+from ..ai.llm import AIError
 from ..ai.services import connected_platforms
 from ..db import get_db
 from ..deps import current_user
@@ -41,6 +43,11 @@ class PostPatch(BaseModel):
 class BackgroundIn(BaseModel):
     prompt: str = Field(default="", max_length=600)
     source: str = Field(default="ai", pattern="^(ai|stock)$")
+
+
+class DesignsIn(BaseModel):
+    mode: str = Field(default="both", pattern="^(both|template|ai)$")
+    count: int = Field(default=3, ge=1, le=4)
 
 
 class RegenIn(BaseModel):
@@ -121,6 +128,12 @@ def patch_post(post_id: str, body: PostPatch, user: User = Depends(current_user)
             if k == "layout" and v not in LAYOUTS:
                 raise HTTPException(422, "شكل التصميم مش معروف")
             design[k] = v
+            if k == "layout":
+                design.update(mode="template", ai_design_url=None)
+    text_changed = any(k in data and data[k] != getattr(post, k) for k in ("headline",)) or any(
+        design.get(k) != (post.design or {}).get(k) for k in ("subheadline", "badge"))
+    if text_changed:  # an AI design has the old words painted into it
+        design = designs.drop_painted(design)
     design_changed = design != (post.design or {}) or any(k in data for k in ("headline", "cta", "template", "format"))
     post.design = design
     for k, v in data.items():
@@ -245,6 +258,26 @@ def unschedule(post_id: str, user: User = Depends(current_user), db: Session = D
     return post_out(post)
 
 
+@router.post("/{post_id}/designs")
+def make_designs(post_id: str, body: DesignsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Several finished options for one post: designer templates, complete AI designs, or both."""
+    post = _post(post_id, user, db)
+    _editable(post)
+    return job_out(enqueue(db, user.company_id, "designs", {"brand_id": post.brand_id, "post_id": post.id, "mode": body.mode, "count": body.count}))
+
+
+@router.post("/{post_id}/designs/{variant_id}/choose")
+def choose_design(post_id: str, variant_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    post = _post(post_id, user, db)
+    _editable(post)
+    if post.status == "scheduled":
+        raise HTTPException(409, "البوست مجدول. الغي الجدولة الأول عشان تغيّر التصميم")
+    try:
+        return post_out(designs.choose(db, post, variant_id))
+    except AIError as exc:
+        raise HTTPException(404, exc.message)
+
+
 @router.post("/{post_id}/background")
 def background(post_id: str, body: BackgroundIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     post = _post(post_id, user, db)
@@ -268,7 +301,9 @@ async def upload_background(post_id: str, file: UploadFile = File(...), user: Us
     post.image_url, post.approved = None, False
     design = dict(post.design or {})
     design.pop("photo_credit", None)
-    if design.get("layout") not in ("photo_overlay", "photo_split"):
+    design.pop("variants", None)
+    design.update(bg_source="upload", mode="template", ai_design_url=None)
+    if design.get("layout") not in PHOTO_LAYOUTS:
         design["layout"] = "photo_overlay"
     post.design = design
     db.commit()

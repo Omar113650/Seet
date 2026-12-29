@@ -5,14 +5,14 @@ import { useEffect, useState } from "react";
 const KEY = "seet.theme";
 type Theme = "light" | "dark";
 
-/** Runs before paint (inlined in the layout) so the page never flashes the wrong theme. Defaults to Nymera dark. */
-export const THEME_SCRIPT = `try{var t=localStorage.getItem("${KEY}")||localStorage.getItem("egbrand.theme");document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark"}catch(e){document.documentElement.dataset.theme="dark"}`;
+/** Runs before paint (inlined in the layout) so the page never flashes the wrong theme. Defaults to light. */
+export const THEME_SCRIPT = `try{var t=localStorage.getItem("${KEY}")||localStorage.getItem("egbrand.theme");document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"light"}catch(e){document.documentElement.dataset.theme="light"}`;
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<Theme>("light");
   useEffect(() => {
     const current = document.documentElement.dataset.theme as Theme | undefined;
-    setTheme(current === "light" ? "light" : "dark");
+    setTheme(current === "dark" ? "dark" : "light");
   }, []);
   function toggle() {
     const next: Theme = theme === "dark" ? "light" : "dark";

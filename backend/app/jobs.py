@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .ai import images, services
+from .ai import designs, images, services
 from .ai.catalog import PHOTO_LAYOUTS
 from .ai.llm import AIError
 from .reels import service as reels
@@ -112,6 +112,13 @@ def run_job(db: Session, job: Job) -> dict:
         if failed and not done:
             raise AIError("image_failed", "مزود الصور مش متاح دلوقتي")
         return {"post_ids": done, "failed": failed}
+    if job.kind == "designs":
+        post = db.get(Post, p["post_id"])
+        if not post or post.company_id != job.company_id:
+            raise AIError("not_found", "البوست مش موجود")
+        return designs.generate(db, _brand(db, job), post, p.get("mode", "both"), int(p.get("count") or 3))
+    if job.kind == "style_study":
+        return {"profile": designs.study(db, _brand(db, job))}
     if job.kind == "background":
         post = db.get(Post, p["post_id"])
         if not post or post.company_id != job.company_id:

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from ..models import Brand, Post
+from ..storage import load_bytes
 from .catalog import DIALECTS
 from .llm import complete_json
 from .prompts import dialect_rule
@@ -149,6 +150,16 @@ def review_post(db: Session, brand: Brand, post: Post) -> dict:
         "suggested_caption": str(data.get("suggested_caption") or "").strip()[:1800],
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
+    if post.image_url:  # look at the finished design too, not only its words
+        from . import designs
+
+        look = designs.review(db, brand, post, load_bytes(post.image_url), "ai" if (post.design or {}).get("mode") == "ai" else "render")
+        if look["score"] is not None:
+            review["design"] = look
+            review["score"] = min(review["score"], look["score"])
+            order = ("fail", "warn", "pass")
+            review["verdict"] = min(review["verdict"], look["verdict"], key=order.index)
+            review["fixes"] = [*look["notes"], *review["fixes"]][:6]
     post.quality_review = review
     db.commit()
     return review

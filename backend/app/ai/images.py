@@ -12,9 +12,10 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import Brand, Post, UsageEvent
-from ..storage import save_image
+from ..storage import load_bytes, save_image
 from .catalog import PHOTO_LAYOUTS
 from .llm import AIError, month_spend
+from .templates import pack
 
 
 def _solid_png(hex_color: str, w: int = 16, h: int = 16) -> bytes:
@@ -99,8 +100,31 @@ def _pixabay(client: httpx.Client, query: str, portrait: bool) -> tuple[bytes, s
     return data, ctype, {"name": hit.get("user", ""), "url": hit.get("pageURL", ""), "source": "Pixabay"}
 
 
-def make_photo(db: Session, brand: Brand, *, prompt: str, query: str, size: tuple[int, int], source: str = "ai") -> tuple[str, dict | None]:
+def can_design() -> bool:
+    """A complete design needs a model that can write Arabic; the free photo models can't."""
+    s = get_settings()
+    return s.image_backend == "mock" or (s.image_backend == "fal" and "nano-banana" in s.fal_model)
+
+
+def _fal_request(prompt: str, w: int, h: int, refs: list[str], final: bool) -> tuple[str, dict]:
+    s = get_settings()
+    if "nano-banana" not in s.fal_model:  # flux-style models: text to image only
+        return f"https://fal.run/{s.fal_model}", {"prompt": prompt, "image_size": {"width": w, "height": h}, "num_images": 1}
+    body: dict = {"prompt": prompt, "num_images": 1, "aspect_ratio": "9:16" if h > w else "1:1", "resolution": "1K", "output_format": "png" if final else "jpeg"}
+    if refs:
+        body["image_urls"] = [_data_uri(load_bytes(u, 8_000_000)) for u in refs[:3]]
+    return f"https://fal.run/{s.fal_model}{'/edit' if refs else ''}", body
+
+
+def _data_uri(data: bytes) -> str:
+    mime = "image/png" if data[:4] == b"\x89PNG" else "image/webp" if data[8:12] == b"WEBP" else "image/jpeg"
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
+
+
+def make_photo(db: Session, brand: Brand, *, prompt: str, query: str, size: tuple[int, int], source: str = "ai",
+               refs: list[str] | None = None, final: bool = False) -> tuple[str, dict | None]:
     """One background photo: source="ai" generates it, source="stock" picks a real photo (Pixabay or Pexels).
+    refs: photos of the real product, kept as they are. final: a complete design with Arabic text (needs fal).
     Returns (stored url, credit or None). Checks the AI budget and records the call."""
     s = get_settings()
     company = brand.company_id
@@ -133,8 +157,8 @@ def make_photo(db: Session, brand: Brand, *, prompt: str, query: str, size: tupl
                     stock = _pexels if backend == "pexels" else _pixabay
                     data, ctype, credit = stock(client, query, h > w)
                 elif backend == "fal":
-                    r = client.post(f"https://fal.run/{s.fal_model}", headers={"Authorization": f"Key {s.fal_key}"},
-                                    json={"prompt": prompt, "image_size": {"width": w, "height": h}, "num_images": 1})
+                    fal_url, fal_body = _fal_request(prompt, w, h, refs or [], final)
+                    r = client.post(fal_url, json=fal_body, headers={"Authorization": f"Key {s.fal_key}"})
                     if r.status_code >= 400:
                         raise AIError("image_failed", f"fal رجّع {r.status_code}: {r.text[:200]}")
                     data, ctype = _download(client, r.json()["images"][0]["url"])
@@ -163,6 +187,8 @@ def generate_background(db: Session, brand: Brand, post: Post, custom_prompt: st
                              query=stock_query(post, brand, custom_prompt), size=_size(post), source=source)
     post.bg_url = url
     design = dict(post.design or {})
+    design.update(mode="template", ai_design_url=None)
+    design.pop("bg_source", None)
     if credit:
         design["photo_credit"] = credit
     else:

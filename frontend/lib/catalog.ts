@@ -51,12 +51,14 @@ export const FEATURE_LABEL: Record<string, string> = {
   dna: "هوية البراند", calendar: "خطة المحتوى", regen: "إعادة صياغة بوست", ads: "خطة إعلانية",
   agent: "المنسّق (أوامر)", image: "صورة بالـ AI", discovery: "أسئلة الدراسة", strategy: "الاستراتيجية",
   reel: "سكريبت ريل", talk: "سكريبت التلقين", voice: "صوت الريلز (حروف)", stock_video: "لقطات فيديو",
-  trends: "رادار التريند", quality: "حارس الجودة", report: "التقرير الشهري",
+  trends: "رادار التريند", quality: "حارس الجودة", report: "التقرير الشهري", design: "تصميمات", style: "تحليل ستايل المنافسين", design_review: "مراجعة التصميم",
 };
 export const LAYOUTS: Record<string, string> = {
+  poster: "بوستر سينمائي", editorial: "صفحة مجلة", arch: "قوس معماري", stage: "المنتج على مسرح", collage: "كولاج تفاصيل",
+  spec: "مواصفات وأرقام", price: "السعر بطل", ticket: "كوبون عرض", typewall: "حائط كلام",
   photo_overlay: "صورة كاملة", photo_split: "صورة + لون", bold: "عنوان جريء", offer: "عرض وخصم", minimal: "هادي وفخم", quote: "رأي عميل",
 };
-export const PHOTO_LAYOUTS = ["photo_overlay", "photo_split"];
+export const PHOTO_LAYOUTS = ["photo_overlay", "photo_split", "poster", "editorial", "arch", "stage", "collage", "spec", "price"];
 export const TIMEZONES: Record<string, string> = { "Africa/Cairo": "توقيت مصر", "Asia/Riyadh": "توقيت السعودية", "Asia/Dubai": "توقيت الإمارات" };
 export const DEFAULT_TZ: Record<string, string> = { EG: "Africa/Cairo", SA: "Asia/Riyadh", AE: "Asia/Dubai" };
 export const STATUS_LABEL: Record<string, string> = { draft: "مش مجدول", scheduled: "مجدول", publishing: "بيتنشر", published: "اتنشر", failed: "فشل" };
