@@ -28,6 +28,8 @@ export type Dna = {
   font_ar: string;
   font_en: string;
   icon: string;
+  logo_url?: string | null; // the client's own logo, transparent background
+  mark_url?: string | null; // the symbol alone, for small round or square badges
   pillars: { name: string; share: number }[];
 };
 
@@ -60,13 +62,14 @@ export type Strategy = {
 };
 
 export type Layout = "photo_overlay" | "photo_split" | "bold" | "offer" | "minimal" | "quote"
-  | "poster" | "arch" | "editorial" | "spec" | "stage" | "collage" | "price" | "ticket" | "typewall";
+  | "poster" | "arch" | "editorial" | "spec" | "stage" | "collage" | "price" | "ticket" | "typewall" | `car_${string}`;
 
 export type DesignVariant = {
   id: string; mode: "template" | "ai"; layout?: Layout; bg_url?: string | null; image_url?: string | null;
+  cuts?: PostDesign["cuts"]; ratio?: PostDesign["ratio"];
   score: number | null; verdict: "pass" | "warn" | "fail" | "unchecked"; notes: string[];
 };
-export type StyleRef = { id: string; kind: "own" | "competitor" | "product"; url: string; note: string; source: string };
+export type StyleRef = { id: string; kind: "own" | "competitor" | "product"; url: string; note: string; source: string; cut_url?: string };
 export type StyleKit = {
   refs?: StyleRef[];
   profile?: { summary: string; do: string[]; avoid: string[]; gap: string; templates: Layout[]; at: string } | null;
@@ -76,7 +79,10 @@ export type PostDesign = {
   subheadline?: string;
   badge?: string;
   layout?: Layout;
-  facts?: { label: string; value: string }[];
+  facts?: { label: string; value: string; at?: [number, number] }[]; // at: where on the product the fact is, if known
+  cuts?: { url: string; label?: string }[]; // product photos with the background removed, best first
+  focus?: [number, number]; // the detail to magnify, as a share of the product's width and height
+  ratio?: "1:1" | "4:5";
   mode?: "template" | "ai"; // which of the two the owner picked
   ai_design_url?: string | null;
   variants?: DesignVariant[];

@@ -4,12 +4,15 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "next dev -p 3000",
+    "predev": "node scripts/cutout-assets.mjs",
+    "prebuild": "node scripts/cutout-assets.mjs",
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "next": "15.5.27",
+    "onnxruntime-web": "1.27.0",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },

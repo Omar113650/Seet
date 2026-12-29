@@ -1,5 +1,5 @@
 // Must match backend/app/ai/catalog.py
-export const FONTS_AR = ["Changa", "Reem Kufi", "Cairo", "Tajawal", "El Messiri", "Lalezar", "Amiri", "Almarai", "Aref Ruqaa", "Rakkas"];
+export const FONTS_AR = ["Alexandria", "Changa", "Reem Kufi", "Cairo", "Tajawal", "El Messiri", "Lalezar", "Amiri", "Almarai", "Aref Ruqaa", "Rakkas"];
 export const FONTS_EN = ["Montserrat", "DM Sans", "Playfair Display", "Cormorant Garamond"];
 
 export const ICONS: Record<string, string> = {
@@ -58,6 +58,11 @@ export const LAYOUTS: Record<string, string> = {
   spec: "مواصفات وأرقام", price: "السعر بطل", ticket: "كوبون عرض", typewall: "حائط كلام",
   photo_overlay: "صورة كاملة", photo_split: "صورة + لون", bold: "عنوان جريء", offer: "عرض وخصم", minimal: "هادي وفخم", quote: "رأي عميل",
 };
+// Drawn by lib/designs from the client's own product with its background removed. Same keys as CUT_DESIGNS in backend/app/ai/templates.py
+export const CAR_LAYOUTS: Record<string, string> = {
+  car_giant: "اسم عملاق ورا العربية", car_gauge: "عداد القرار", car_roadsign: "لوحة الطريق", car_blueprint: "من الرسم للطريق", car_plate: "اللوحة هي العنوان", car_parking: "مكانها محجوز", car_boarding: "كارت صعود", car_cover: "غلاف مجلة", car_salary: "ورقة التقويم", car_chat: "محادثة", car_paintchip: "كارت اللون", car_racing: "خطوط السباق", car_road: "الطريق جوه اللوجو", car_contact: "شريط نيجاتيف", car_callouts: "شاور على التفاصيل", car_versus: "دي ولا دي", car_lookbook: "كتالوج المعرض", car_newspaper: "خبر الصفحة الأولى", car_halftone: "طباعة شبكية", car_lens: "عدسة مكبرة", car_teaser: "خمّن مين", car_stamp: "طابع بريد", car_sticker: "ورقة الزجاج", car_swiss: "سويسري", car_lockscreen: "شاشة القفل", car_keytag: "ميدالية المفتاح", car_echo: "الصدى", car_sadu: "نقشة سدو", car_dunes: "كثبان", car_price: "السعر على الأرض",
+};
+export const ALL_LAYOUTS: Record<string, string> = { ...LAYOUTS, ...CAR_LAYOUTS };
 export const PHOTO_LAYOUTS = ["photo_overlay", "photo_split", "poster", "editorial", "arch", "stage", "collage", "spec", "price"];
 export const TIMEZONES: Record<string, string> = { "Africa/Cairo": "توقيت مصر", "Asia/Riyadh": "توقيت السعودية", "Asia/Dubai": "توقيت الإمارات" };
 export const DEFAULT_TZ: Record<string, string> = { EG: "Africa/Cairo", SA: "Asia/Riyadh", AE: "Asia/Dubai" };

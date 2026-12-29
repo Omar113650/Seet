@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, waitJob } from "@/lib/api";
-import { LAYOUTS } from "@/lib/catalog";
+import { ALL_LAYOUTS } from "@/lib/catalog";
 import { drawPost } from "@/lib/render";
 import type { DesignVariant, Dna, Job, Post } from "@/lib/types";
 
+// product designs are drawn from the client's own photo, so there is nothing for the reviewer to doubt
+const note = (v: DesignVariant) => (v.cuts ? "بصورة منتجك" : `${VERDICT[v.verdict]}${v.notes[0] ? `: ${v.notes[0]}` : ""}`);
 const VERDICT: Record<DesignVariant["verdict"], string> = { pass: "جاهز", warn: "محتاج نظرة", fail: "المراجع مش مقتنع", unchecked: "لسه ما اتراجعش" };
 
 /** The post drawn with one of its options. AI designs are finished pictures; templates are drawn live with the brand's type. */
@@ -15,7 +17,7 @@ export function PostCanvas({ post, dna, variant, label }: { post: Post; dna: Dna
     if (!ref.current) return;
     drawPost(ref.current, dna, variant ? {
       ...post, bg_url: variant.bg_url ?? post.bg_url,
-      design: { ...post.design, mode: variant.mode, layout: variant.layout || post.design?.layout, ai_design_url: variant.image_url },
+      design: { ...post.design, mode: variant.mode, layout: variant.layout || post.design?.layout, cuts: variant.cuts, ratio: variant.ratio, ai_design_url: variant.image_url },
     } : post);
   }, [post, dna, variant]);
   return <canvas ref={ref} role="img" aria-label={label || `تصميم: ${post.headline}`} />;
@@ -48,9 +50,9 @@ export default function DesignPicker({ post, dna, onChange }: { post: Post; dna:
         <div className="picks" role="group" aria-label="اختار تصميم">
           {options.map((v) => (
             <button key={v.id} type="button" className="pick" aria-pressed={isOn(v)} onClick={() => choose(v)}>
-              <span className="tile-pic"><PostCanvas post={post} dna={dna} variant={v} label={v.mode === "ai" ? "تصميم AI كامل" : LAYOUTS[v.layout || ""]} /></span>
-              <b>{v.mode === "ai" ? "تصميم AI كامل" : LAYOUTS[v.layout || ""]}</b>
-              <small>{VERDICT[v.verdict]}{v.notes[0] ? `: ${v.notes[0]}` : ""}</small>
+              <span className="tile-pic"><PostCanvas post={post} dna={dna} variant={v} label={v.mode === "ai" ? "تصميم AI كامل" : ALL_LAYOUTS[v.layout || ""]} /></span>
+              <b>{v.mode === "ai" ? "تصميم AI كامل" : ALL_LAYOUTS[v.layout || ""]}</b>
+              <small>{note(v)}</small>
             </button>
           ))}
         </div>

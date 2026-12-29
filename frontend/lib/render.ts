@@ -232,15 +232,18 @@ export async function drawPost(cv: HTMLCanvasElement, dna: Dna, post: PostLike) 
   await ensureFont("IBM Plex Sans Arabic", "نص عربي");
   const img = post.bg_url ? await loadImage(post.bg_url) : null;
   const full = post.format !== "reel" && d.mode === "ai" && d.ai_design_url ? await loadImage(d.ai_design_url) : null;
+  const product = !full && post.format !== "reel" && d.layout?.startsWith("car_") ? await import("./designs") : null;
+  const art = product && product.DESIGNS[d.layout!] ? await product.loadArt(dna, post) : null;
   if (turns.get(cv) !== turn) return; // a newer draw on this canvas started while the pictures were loading
   cv.width = W;
-  cv.height = H;
+  cv.height = art && !tall ? product!.RATIOS[d.ratio || "1:1"] : H;
   const ctx = cv.getContext("2d")!;
   ctx.direction = "rtl";
+  if (art) { product!.paint(ctx, d.layout!, cv.height, art); return; }
   if (full) { drawCover(ctx, full, 0, 0, W, H); return; } // a complete design made by the image model
   const template = TEMPLATES[d.layout || ""];
   if (template && (img || !template.needsPhoto)) { template.draw({ ctx, W, H, tall, dna, p, post, d, img }); return; }
-  let layout = template ? "bold" : d.layout || "bold";
+  let layout: string = template || d.layout?.startsWith("car_") ? (img ? "photo_overlay" : "bold") : d.layout || "bold";
   if ((layout === "photo_overlay" || layout === "photo_split") && !img) layout = "bold";
   const M = 80, badgeText = d.badge || "", sub = d.subheadline || "";
 

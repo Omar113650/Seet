@@ -116,7 +116,7 @@ def run_job(db: Session, job: Job) -> dict:
         post = db.get(Post, p["post_id"])
         if not post or post.company_id != job.company_id:
             raise AIError("not_found", "البوست مش موجود")
-        return designs.generate(db, _brand(db, job), post, p.get("mode", "both"), int(p.get("count") or 3))
+        return designs.generate(db, _brand(db, job), post, p.get("mode", "both"), p.get("count"))
     if job.kind == "style_study":
         return {"profile": designs.study(db, _brand(db, job))}
     if job.kind == "background":

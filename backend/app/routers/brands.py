@@ -9,7 +9,7 @@ from ..ai import designs
 from ..ai import discovery as disc
 from ..ai import verticals
 from ..ai import timing
-from ..ai.catalog import AD_OBJECTIVES, AD_PLATFORMS, DEFAULT_TZ, DIALECTS, FONTS_AR, FONTS_EN, ICONS, LAYOUTS, MARKETS, STYLES, TIMEZONES
+from ..ai.catalog import AD_OBJECTIVES, ALL_LAYOUTS, AD_PLATFORMS, DEFAULT_TZ, DIALECTS, FONTS_AR, FONTS_EN, ICONS, MARKETS, STYLES, TIMEZONES
 from ..ai.occasions import occasions_for
 from ..ai.services import HEX
 from ..db import get_db
@@ -91,7 +91,7 @@ def _clean_brief(body: BriefIn) -> dict:
 def catalog():
     return {"fonts_ar": FONTS_AR, "fonts_en": FONTS_EN, "icons": ICONS, "styles": STYLES, "markets": MARKETS,
             "dialects": DIALECTS, "ad_objectives": AD_OBJECTIVES, "ad_platforms": AD_PLATFORMS,
-            "layouts": LAYOUTS, "timezones": TIMEZONES}
+            "layouts": ALL_LAYOUTS, "timezones": TIMEZONES}
 
 
 @router.get("/occasions")
@@ -275,7 +275,8 @@ class StyleImportIn(BaseModel):
 
 @router.post("/brands/{brand_id}/style/refs")
 async def add_style_refs(brand_id: str, kind: str = Form(...), note: str = Form(default="", max_length=200),
-                         files: list[UploadFile] = File(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
+                         files: list[UploadFile] = File(...), cut: UploadFile | None = File(default=None),
+                         user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Pictures the design studio learns from: our posts, competitors' posts (study only), and the real product photos."""
     brand = get_brand(brand_id, user, db)
     if kind not in ("own", "competitor", "product"):
@@ -290,7 +291,55 @@ async def add_style_refs(brand_id: str, kind: str = Form(...), note: str = Form(
         if len(data) > MAX_REF_BYTES:
             raise HTTPException(413, "فيه صورة أكبر من 8MB")
         ready.append((data, f.content_type))
-    designs.add_refs(db, brand, kind, [{"url": save_image(d, user.company_id, REF_TYPES[t], t), "note": note.strip(), "source": ""} for d, t in ready])
+    extra = {}
+    if cut is not None and kind == "product" and len(ready) == 1:  # the same product with its background removed, made in the owner's browser
+        extra["cut_url"] = await _transparent(cut, user)
+    designs.add_refs(db, brand, kind, [{"url": save_image(d, user.company_id, REF_TYPES[t], t), "note": note.strip(), "source": "", **extra} for d, t in ready])
+    return brand_out(brand)
+
+
+async def _transparent(f: UploadFile, user: User) -> str:
+    data = await f.read(MAX_REF_BYTES + 1)
+    if f.content_type not in ("image/png", "image/webp"):
+        raise HTTPException(415, "الصورة المقصوصة لازم تكون PNG أو WEBP بخلفية شفافة")
+    if len(data) > MAX_REF_BYTES:
+        raise HTTPException(413, "فيه صورة أكبر من 8MB")
+    return save_image(data, user.company_id, REF_TYPES[f.content_type], f.content_type)
+
+
+class RefPatch(BaseModel):
+    note: str = Field(max_length=60)
+
+
+@router.patch("/brands/{brand_id}/style/refs/{ref_id}")
+def rename_style_ref(brand_id: str, ref_id: str, body: RefPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The product's name, printed big on some designs."""
+    brand = get_brand(brand_id, user, db)
+    if not any(r["id"] == ref_id for r in designs.refs_of(brand)):
+        raise HTTPException(404, "الصورة مش موجودة")
+    brand.style = {**(brand.style or {}), "refs": [{**r, "note": body.note.strip()} if r["id"] == ref_id else r for r in designs.refs_of(brand)]}
+    db.commit()
+    return brand_out(brand)
+
+
+@router.post("/brands/{brand_id}/logo")
+async def upload_logo(brand_id: str, part: str = Form(default="logo", pattern="^(logo|mark)$"), file: UploadFile = File(...),
+                      user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The client's own logo (or its symbol alone), used on every design instead of the generated one."""
+    brand = get_brand(brand_id, user, db)
+    if not brand.dna:
+        raise HTTPException(409, "ولّد هوية البراند الأول")
+    brand.dna = {**brand.dna, f"{part}_url": await _transparent(file, user)}
+    db.commit()
+    return brand_out(brand)
+
+
+@router.delete("/brands/{brand_id}/logo")
+def delete_logo(brand_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    brand = get_brand(brand_id, user, db)
+    if brand.dna:
+        brand.dna = {k: v for k, v in brand.dna.items() if k not in ("logo_url", "mark_url")}
+        db.commit()
     return brand_out(brand)
 
 

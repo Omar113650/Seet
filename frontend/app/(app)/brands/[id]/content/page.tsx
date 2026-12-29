@@ -61,7 +61,7 @@ export default function ContentPage() {
   }, [brand.id, brand.brief.market, k, sel]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
 
-  const missingPhotos = useMemo(() => posts.filter((p) => p.status === "draft" && !p.bg_url).length, [posts]);
+  const missingPhotos = useMemo(() => posts.filter((p) => p.status === "draft" && !p.bg_url && !p.design?.cuts?.length).length, [posts]);
 
   if (!brand.dna) return <div className="empty"><p>محتاج هوية البراند الأول.</p><Link className="btn primary" href={`/brands/${brand.id}`}>روح للهوية</Link></div>;
 

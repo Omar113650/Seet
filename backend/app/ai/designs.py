@@ -99,10 +99,33 @@ def _recent_layouts(db: Session, post: Post) -> list[str]:
     return [(r.design or {}).get("layout", "") for r in rows]
 
 
-def _template_options(db: Session, brand: Brand, post: Post, count: int) -> list[dict]:
+def _facing(brand: Brand, post: Post, recent: list[str] | None = None, turn: int = 0) -> tuple[list[str], list[dict]]:
+    """Product designs that suit this post, with the cut-outs to put in them."""
+    d, brief = post.design or {}, brand.brief or {}
+    cuts = templates.pick_cuts(brand.style, " ".join([post.headline or "", d.get("subheadline") or "", post.caption or ""]), turn)
+    about = {"headline": post.headline, "occasion": post.occasion, **{k: d.get(k) for k in ("subheadline", "badge", "facts")}}
+    return templates.cut_ranked(brief.get("vertical"), cuts, about, brief.get("market", ""), recent, turn), cuts
+
+
+def dress(brand: Brand, posts: list[Post]) -> None:
+    """Gives a month of posts their product designs, without repeating one until they run out."""
+    used: list[str] = []
+    for i, post in enumerate(p for p in posts if p.format in ("post", "story")):
+        keys, cuts = _facing(brand, post, used, i)
+        if not keys:
+            continue
+        used = [*used, keys[0]] if keys[0] not in used else [keys[0]]
+        post.design = {**(post.design or {}), "layout": keys[0], "cuts": templates.cuts_for(keys[0], cuts), "ratio": "4:5"}
+
+
+def _template_options(db: Session, brand: Brand, post: Post, count: int | None) -> list[dict]:
     d = post.design or {}
+    keys, cuts = _facing(brand, post, [v.get("layout") for v in d.get("variants") or []], post.day)
+    if post.format in ("post", "story") and len(keys) >= 3:  # drawn by the browser from the client's own product: free and instant
+        return [{"id": uuid.uuid4().hex[:8], "mode": "template", "layout": k, "cuts": templates.cuts_for(k, cuts), "ratio": "4:5", "bg_url": None,
+                 "credit": None, "image_url": None, "score": None, "verdict": "unchecked", "notes": []} for k in keys[: count or 8]]
     order = templates.ranked((brand.brief or {}).get("vertical"), brand.style, _recent_layouts(db, post),
-                             has_badge=bool(d.get("badge")), facts=len(d.get("facts") or []))[:count]
+                             has_badge=bool(d.get("badge")), facts=len(d.get("facts") or []))[: min(count or 3, 9)]
     products, bg, credit = _product_photos(brand, post), post.bg_url, d.get("photo_credit")
     if not bg and any(templates.TEMPLATES[t]["photo"] for t in order):
         shot = f"{d.get('visual_prompt') or post.headline}. {templates.pack((brand.brief or {}).get('vertical'))['photo']}. Avoid: {AI_TELLS}. No text, no logos."
@@ -139,7 +162,7 @@ def _ai_options(db: Session, brand: Brand, post: Post, count: int) -> list[dict]
     return out
 
 
-def generate(db: Session, brand: Brand, post: Post, mode: str = "both", count: int = 3) -> dict:
+def generate(db: Session, brand: Brand, post: Post, mode: str = "both", count: int | None = None) -> dict:
     """Fills post.design["variants"]. One mode failing never hides the other one's options."""
     if not brand.dna:
         raise AIError("no_dna", "ولّد هوية البراند الأول")
@@ -176,6 +199,10 @@ def choose(db: Session, post: Post, variant_id: str) -> Post:
         d["ai_design_url"] = v["image_url"]
     else:
         d["layout"], d["ai_design_url"] = v["layout"], None
+        for k in ("cuts", "ratio"):
+            d.pop(k, None)
+            if v.get(k):
+                d[k] = v[k]
         if v.get("bg_url"):
             if v["bg_url"] != post.bg_url:
                 d.pop("bg_source", None)

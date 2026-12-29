@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from ..ai import timing
 from ..ai import designs
-from ..ai.catalog import LAYOUTS, PHOTO_LAYOUTS
+from ..ai.catalog import ALL_LAYOUTS, PHOTO_LAYOUTS
+from ..ai.templates import CUT_DESIGNS, cuts_for, pick_cuts
 from ..ai.llm import AIError
 from ..ai.services import connected_platforms
 from ..db import get_db
@@ -47,7 +48,7 @@ class BackgroundIn(BaseModel):
 
 class DesignsIn(BaseModel):
     mode: str = Field(default="both", pattern="^(both|template|ai)$")
-    count: int = Field(default=3, ge=1, le=4)
+    count: int | None = Field(default=None, ge=1, le=12)  # default: 3 photo templates, or 8 product designs
 
 
 class RegenIn(BaseModel):
@@ -125,8 +126,14 @@ def patch_post(post_id: str, body: PostPatch, user: User = Depends(current_user)
     for k in ("subheadline", "badge", "layout"):
         if k in data:
             v = data.pop(k)
-            if k == "layout" and v not in LAYOUTS:
+            if k == "layout" and v not in ALL_LAYOUTS:
                 raise HTTPException(422, "شكل التصميم مش معروف")
+            if k == "layout" and v in CUT_DESIGNS:
+                brand = db.get(Brand, post.brand_id)
+                cuts = pick_cuts(brand.style, f"{post.headline} {post.caption}", post.day)
+                if not cuts:
+                    raise HTTPException(409, "التصميم ده محتاج صورة لمنتجك. ضيفها من «ستايل البراند والمنافسين» الأول")
+                design.update(cuts=cuts_for(v, cuts), ratio="4:5")
             design[k] = v
             if k == "layout":
                 design.update(mode="template", ai_design_url=None)
