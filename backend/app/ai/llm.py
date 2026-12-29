@@ -52,21 +52,20 @@ def estimate_tokens(text: str) -> int:
 
 def _repair_json_text(raw: str) -> str:
     """Fixes common minor LLM JSON formatting slips without altering content semantics."""
-    s = raw.strip()
-    s = s.replace("\u201c", '"').replace("\u201d", '"')
-    s = re.sub(r",\s*([}\]])", r"\1", s)
+    s = re.sub(r",\s*([}\]])", r"\1", raw.strip())
     s = re.sub(r"(?m)^\s*//.*$", "", s)
     return s.strip()
 
 
 def _try_loads(text: str):
-    try:
-        return True, json.loads(text)
-    except (json.JSONDecodeError, TypeError):
+    repaired = _repair_json_text(text)
+    # Curly quotes go last: they are legal inside an Arabic caption and only wrong when used as JSON quotes.
+    for candidate in (text, repaired, repaired.replace("\u201c", '"').replace("\u201d", '"')):
         try:
-            return True, json.loads(_repair_json_text(text))
-        except (json.JSONDecodeError, TypeError):
-            return False, None
+            return True, json.loads(candidate, strict=False)  # not strict: captions often come with raw line breaks
+        except json.JSONDecodeError:
+            continue
+    return False, None
 
 
 def parse_json(text: str):
@@ -126,6 +125,21 @@ def _record(db: Session, *, company_id: str, brand_id: str | None, feature: str,
     db.commit()
 
 
+# These models think before they answer, and the thinking is paid from the same output limit. Without room for it
+# the limit runs out mid-answer and the JSON comes back empty or cut.
+REASONING_HEADROOM = 1500
+GROQ_REQUEST_TOKENS = 7800  # Groq's base plan allows 8K tokens a minute per model; leave a little for estimate error
+
+
+def _groq_options(model_id: str, prompt: str, max_tokens: int) -> dict:
+    room = GROQ_REQUEST_TOKENS - estimate_tokens(SYSTEM_PROMPT + prompt)
+    asked = min(max_tokens, 6000)  # the size limits the extra room only: a step never gets less than it asked for
+    opts: dict = {"max_completion_tokens": max(asked, min(max_tokens + REASONING_HEADROOM, room))}
+    if "gpt-oss" in model_id:
+        opts.update(reasoning_effort="low", include_reasoning=False)
+    return opts
+
+
 def _key(env_name: str, attr_name: str) -> str:
     s = get_settings()
     return (os.environ.get(env_name) or getattr(s, attr_name, "") or "").strip()
@@ -136,7 +150,7 @@ def _mime(data: bytes) -> str:
 
 
 def _call_openai_compat(url: str, api_key: str, model_id: str, prompt: str, max_tokens: int, timeout: int,
-                 images: list[bytes] | None = None) -> tuple[str, int, int]:
+                 images: list[bytes] | None = None, options: dict | None = None) -> tuple[str, int, int]:
     payload = {
         "model": model_id,
         "messages": [
@@ -145,8 +159,8 @@ def _call_openai_compat(url: str, api_key: str, model_id: str, prompt: str, max_
                 {"type": "text", "text": prompt},
                 *({"type": "image_url", "image_url": {"url": f"data:{_mime(i)};base64,{base64.b64encode(i).decode()}"}} for i in images)]},
         ],
-        "max_tokens": max_tokens,
         "temperature": 0.4,
+        **(options or {"max_tokens": max_tokens}),
     }
     with httpx.Client(timeout=timeout) as c:
         resp = c.post(url, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, json=payload)
@@ -159,7 +173,10 @@ def _call_openai_compat(url: str, api_key: str, model_id: str, prompt: str, max_
             err_msg = resp.text[:180]
         raise RuntimeError(f"HTTP {resp.status_code}: {err_msg}")
     data = resp.json()
-    text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    choice = (data.get("choices") or [{}])[0]
+    text = (choice.get("message") or {}).get("content") or ""
+    if choice.get("finish_reason") == "length":
+        log.warning("model %s hit its output limit (%d characters of answer)", model_id, len(text))
     usage = data.get("usage") or {}
     in_tok = int(usage.get("prompt_tokens") or estimate_tokens(prompt))
     out_tok = int(usage.get("completion_tokens") or estimate_tokens(text))
@@ -175,8 +192,9 @@ def _call_gemini(api_key: str, model_id: str, prompt: str, max_tokens: int, time
             {"inlineData": {"mimeType": _mime(i), "data": base64.b64encode(i).decode()}} for i in images or [])]}],
         "generationConfig": {
             "temperature": 0.4,
-            "maxOutputTokens": max_tokens,
+            "maxOutputTokens": max_tokens + REASONING_HEADROOM,
             "responseMimeType": "application/json",
+            **({"thinkingConfig": {"thinkingLevel": "low"}} if model_id.startswith("gemini-3") else {}),
         },
     }
     with httpx.Client(timeout=timeout) as c:
@@ -193,6 +211,8 @@ def _call_gemini(api_key: str, model_id: str, prompt: str, max_tokens: int, time
     cands = data.get("candidates") or []
     parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
     text = "".join(str(p.get("text") or "") for p in parts)
+    if cands and cands[0].get("finishReason") == "MAX_TOKENS":
+        log.warning("model %s hit its output limit (%d characters of answer)", model_id, len(text))
     meta = data.get("usageMetadata") or {}
     in_tok = int(meta.get("promptTokenCount") or estimate_tokens(prompt))
     out_tok = int(meta.get("candidatesTokenCount") or estimate_tokens(text))
@@ -205,7 +225,8 @@ def _call_model(model: str, prompt: str, max_tokens: int, timeout: int,
         key = _key("GROQ_API_KEY", "groq_api_key")
         if not key:
             raise RuntimeError("GROQ_API_KEY غير مضبوط")
-        return _call_openai_compat("https://api.groq.com/openai/v1/chat/completions", key, model[5:], prompt, max_tokens, timeout)
+        return _call_openai_compat("https://api.groq.com/openai/v1/chat/completions", key, model[5:], prompt, max_tokens, timeout,
+                                   options=_groq_options(model[5:], prompt, max_tokens))
     if model.startswith("gemini/"):
         key = _key("GEMINI_API_KEY", "gemini_api_key")
         if not key:
@@ -325,6 +346,8 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
     req_timeout = min(s.llm_timeout_seconds, 45) if os.environ.get("VERCEL") else s.llm_timeout_seconds
     last_error: AIError | None = None
     errors_summary: list[str] = []
+    all_unreadable = True
+    budget_tokens = max_tokens
 
     for idx, model in enumerate(models):
         msg_content = prompt if idx == 0 else (
@@ -332,7 +355,7 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
         )
         started = time.monotonic()
         try:
-            text, in_tok, out_tok = _call_model(model, msg_content, max_tokens, req_timeout)
+            text, in_tok, out_tok = _call_model(model, msg_content, budget_tokens, req_timeout)
         except Exception as exc:
             log.warning("model %s failed: %s", model, exc)
             _record(db, company_id=company_id, brand_id=brand_id, feature=feature, model=model,
@@ -340,6 +363,7 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
             short = f"{model}: {str(exc)[:140]}"
             errors_summary.append(short)
             last_error = AIError("upstream_error", short)
+            all_unreadable = False
             continue
 
         ms = int((time.monotonic() - started) * 1000)
@@ -351,6 +375,8 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
                     in_tok=in_tok, out_tok=out_tok, cost=cost, ms=ms, ok=False)
             errors_summary.append(f"{model}: invalid_json")
             last_error = exc
+            log.warning("model %s returned unreadable JSON: %d characters, %d output tokens", model, len(text), out_tok)
+            budget_tokens = max_tokens * 2  # most often the answer was cut, so give the next model more room
             continue
 
         _record(db, company_id=company_id, brand_id=brand_id, feature=feature, model=model,
@@ -359,7 +385,7 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
 
     # If all live providers failed in auto mode (e.g. quota/key revoked), surface clear detail
     if errors_summary:
-        raise AIError("upstream_error", " | ".join(errors_summary[:2]))
+        raise AIError("invalid_json" if all_unreadable else "upstream_error", " | ".join(errors_summary[:4]))
     raise last_error or AIError("no_models", "مفيش موديلات متظبطة للـ AI")
 
 
