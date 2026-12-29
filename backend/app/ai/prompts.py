@@ -2,9 +2,10 @@
 
 import json
 
+from .templates import TEMPLATES
 from .catalog import DIALECTS, FONTS_AR, FONTS_EN, ICONS, LAYOUTS, MARKETS, MONTHS_AR
 
-PROMPT_VERSION = "2026-10-d"
+PROMPT_VERSION = "2026-12-a"
 
 
 DIALECT_STYLE = {
@@ -61,15 +62,22 @@ def _brand_summary(dna: dict) -> dict:
 POST_FIELDS = f"""{{"time":"HH:MM","format":"post|reel|story","pillar":"one of the pillar names","occasion":"occasion name from the list or empty string",
 "headline":"Arabic hook, max 6 words, printed big on the design","subheadline":"Arabic supporting line, max 10 words, printed under the headline, or empty",
 "badge":"very short Arabic label for a corner badge such as 'خصم 20%' or 'جديد' or 'لفترة محدودة', or empty",
-"layout":"one of {json.dumps(LAYOUTS)}","visual_prompt":"English description of the background photo for this post",
+"layout":"one of {json.dumps(LAYOUTS)}","facts":[{{"label":"short Arabic label","value":"number or 1-2 words"}}],"visual_prompt":"English description of the background photo for this post",
 "photo_query":"2-4 English keywords to search a real stock photo for this post",
 "caption":"2-4 short lines in the dialect","hashtags":["3-5 hashtags"],"cta":"short Arabic call to action"}}"""
 
-DESIGN_RULES = """Work like a senior social media designer and art director:
+LAYOUT_MENU = "\n".join(f'  "{k}": {v["use"]}' for k, v in TEMPLATES.items())
+
+DESIGN_RULES = f"""Work like a senior social media designer and art director:
 - The headline is a hook, not a sentence. Put the price, number or benefit in it when there is one.
-- layout: "offer" only for promotions and always with a badge; "quote" for customer reviews and testimonials;
-  "photo_overlay" or "photo_split" for product, place and lifestyle posts; "bold" for announcements and tips; "minimal" for brand and premium moments. Mix layouts across the month.
-- visual_prompt: a photorealistic commercial photo that matches the business and post (for a car dealer: the actual type of car, showroom, road; for food: the dish).
+- layout: follow the design playbook's order for this brand and never use the same layout twice in a row. Choose by what the post has:
+{LAYOUT_MENU}
+  "ticket", "price" and "offer" only when the owner gave a real offer or price; "quote" only for a real customer review the owner gave.
+- facts: 2-3 real numbers from the business facts (model year, area, minutes, warranty). Leave the list empty when you have none. Never invent one.
+- Write like a sharp local copywriter, not like an AI. Start from one concrete detail of this business (a dish, a street, an hour, a habit of its customers).
+  Banned because everyone's AI writes them: "جودة لا تُضاهى", "تجربة فريدة", "تجربة لا تُنسى", "الخيار الأمثل", "نقدم لكم", "اكتشف عالم", "ارتقِ", "استمتع بـ", "وجهتك الأولى",
+  "هل تبحث عن", "في عالم", "مش مجرد", "لأنك تستحق". No emoji rows, no three adjectives in a row, no exclamation marks in the headline.
+- visual_prompt: a real photo a local photographer could take, that matches the business and post (for a car dealer: the actual type of car, showroom, road; for food: the dish).
   Describe subject, setting, light and camera angle. Never ask for text, letters, logos or watermarks in the photo. Leave clean space for text."""
 
 

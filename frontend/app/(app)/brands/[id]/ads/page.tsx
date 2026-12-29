@@ -250,9 +250,11 @@ export default function AdsPage() {
   }
 
   async function toggle(id: string, active: boolean) {
+    const c = campaigns.find((x) => x.id === id);
+    if (active && !window.confirm(`التشغيل هيبدأ صرف حقيقي: حوالي ${c ? Math.round(c.budget / Math.max(1, c.days)) : ""} ${c?.currency || ""} في اليوم، بحد أقصى ${c?.budget ?? ""} ${c?.currency || ""}. تأكد؟`)) return;
     setBusy(`tgl-${id}`); setError(""); setMsg("");
     try {
-      await api(`/api/ads/campaigns/${id}/toggle`, { method: "PATCH", body: { active } });
+      await api(`/api/ads/campaigns/${id}/toggle`, { method: "PATCH", body: { active, confirm_spend: active } });
       await load();
     } catch (e: any) { setError(e.message); } finally { setBusy(""); }
   }

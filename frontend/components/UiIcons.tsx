@@ -142,3 +142,43 @@ export function PlatformIcon({ platform, size = 18 }: { platform: string; size?:
     </svg>
   );
 }
+
+export function GridIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z" /></svg>;
+}
+
+export function ReelIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M4 5h16v14H4zM10 9l5 3-5 3z" /></svg>;
+}
+
+export function FlameIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-2 1-3 2-4 1 2 2 2 2 2 0-3 0-5 2-8z" /></svg>;
+}
+
+export function MegaphoneIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M4 10v4h3l8 4V6l-8 4zM18 9v6" /></svg>;
+}
+
+export function BookIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6" /></svg>;
+}
+
+export function PathIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M4 18l6-6 4 4 6-9M20 7v5M20 7h-5" /></svg>;
+}
+
+export function PaletteIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M12 3l8 5v8l-8 5-8-5V8zM12 8v8" /></svg>;
+}
+
+export function GaugeIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M4 13a8 8 0 0 1 16 0M12 13l4-4" /></svg>;
+}
+
+export function MoreIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>;
+}
+
+export function BarsIcon({ size = 20, className }: IconProps) {
+  return <svg {...base(size, className)}><path d="M5 20v-9M12 20V4M19 20v-6" /></svg>;
+}

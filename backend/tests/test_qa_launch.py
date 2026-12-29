@@ -93,4 +93,4 @@ def test_uae_brand_full_qa_pipeline(client):
     rep_id = run_job(client, h, client.post(f"/api/brands/{bid}/reports/generate", headers=h, json={"month": "2030-08"}).json())["result"]["report_id"]
     rep = client.get(f"/api/brands/{bid}/reports", headers=h).json()[0]
     assert rep["id"] == rep_id and rep["stats"]["published"] == 1
-    assert rep["stats"]["engagement"]["reach"] > 0
+    assert rep["stats"]["engagement"]["reach"] == 0  # demo accounts publish, but their made-up numbers never enter a report

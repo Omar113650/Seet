@@ -458,11 +458,12 @@ export default function TopLevelAdsPage() {
   }
 
   async function toggleMetaObject(metaId: string, makeActive: boolean) {
+    if (makeActive && !window.confirm("التشغيل هيبدأ صرف فلوس حقيقية من حساب Meta بتاعك. تأكد؟")) return;
     setBusy(`meta-tgl-${metaId}`);
     setError("");
     setMsg("");
     try {
-      await api(`/api/ads/meta/object/${metaId}/toggle`, { method: "PATCH", body: { active: makeActive } });
+      await api(`/api/ads/meta/object/${metaId}/toggle`, { method: "PATCH", body: { active: makeActive, confirm_spend: makeActive } });
       setMsg(makeActive ? "تم تشغيل الحملة في Meta Ads Manager." : "تم إيقاف الحملة مؤقتاً (PAUSED).");
       await loadAll(datePreset);
     } catch (e: any) {

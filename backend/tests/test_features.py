@@ -1,5 +1,6 @@
 """Agent, AI backgrounds, approval-triggered scheduling, timezones, Meta token connect, metrics, column migration."""
 
+from app.ai.catalog import PHOTO_LAYOUTS
 from datetime import datetime, timezone
 
 from sqlalchemy import create_engine, inspect, text
@@ -47,7 +48,7 @@ def test_backgrounds_and_design_edits(client):
     run_job(client, h, client.post(f"/api/brands/{brand['id']}/calendar", headers=h, json={"year": 2026, "month": 11}).json())
     result = run_job(client, h, client.post(f"/api/brands/{brand['id']}/images", headers=h, json={"month": "2026-11"}).json())["result"]
     posts = client.get(f"/api/brands/{brand['id']}/posts?month=2026-11", headers=h).json()
-    photo = [p for p in posts if p["design"]["layout"] in ("photo_overlay", "photo_split")]
+    photo = [p for p in posts if p["design"]["layout"] in PHOTO_LAYOUTS]
     assert photo and len(result["post_ids"]) == len(photo) and all(p["bg_url"] for p in photo)
     assert all(not p["bg_url"] for p in posts if p not in photo)  # text layouts keep their look
 
@@ -87,9 +88,9 @@ def test_meta_token_connect_and_metrics(client, monkeypatch):
     assert {a["platform"] for a in r.json()} == {"facebook", "instagram"}
 
     published = []
-    monkeypatch.setattr(meta, "publish_facebook", lambda *a: published.append("fb") or "111_999")
-    monkeypatch.setattr(meta, "publish_instagram", lambda *a: published.append("ig") or "333")
-    monkeypatch.setattr(meta, "post_metrics", lambda platform, i, t: {"likes": 5, "comments": 1} if platform == "facebook" else {"likes": 9})
+    monkeypatch.setattr(meta, "publish_facebook", lambda *a, **k: published.append("fb") or "111_999")
+    monkeypatch.setattr(meta, "publish_instagram", lambda *a, **k: published.append("ig") or "333")
+    monkeypatch.setattr(meta, "post_metrics", lambda platform, i, t, **k: {"likes": 5, "comments": 1} if platform == "facebook" else {"likes": 9})
 
     brand = ready_brand(client, h)
     run_job(client, h, client.post(f"/api/brands/{brand['id']}/calendar", headers=h, json={"year": 2030, "month": 2}).json())
@@ -113,7 +114,10 @@ def test_metrics_never_invented_for_mock_accounts(client):
     client.post(f"/api/posts/{pid}/schedule", headers=h, json={"scheduled_at": "2020-01-01T00:00:00Z", "platforms": ["instagram"]})
     jobs.process_due_posts()
     m = client.post(f"/api/posts/{pid}/metrics", headers=h).json()
-    assert m["metrics"] == {} and m["notes"]
+    assert m["notes"] and all(v["simulated"] for v in m["metrics"].values())  # demo numbers are always labelled
+    rep = run_job(client, h, client.post(f"/api/brands/{brand['id']}/reports/generate", headers=h, json={"month": "2030-03"}).json())["result"]
+    stats = next(r for r in client.get(f"/api/brands/{brand['id']}/reports", headers=h).json() if r["id"] == rep["report_id"])["stats"]
+    assert stats["engagement"] == {"likes": 0, "comments": 0, "shares": 0, "reach": 0}  # and never reach a report
 
 
 def test_columns_added_to_existing_table(tmp_path, monkeypatch):

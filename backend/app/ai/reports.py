@@ -23,6 +23,8 @@ def _collect_stats(db: Session, brand: Brand, month: str) -> dict:
         if p.pillar:
             by_pillar[p.pillar] = by_pillar.get(p.pillar, 0) + 1
         for plat_m in (p.metrics or {}).values():
+            if plat_m.get("simulated"):  # demo numbers never reach a client report
+                continue
             if not isinstance(plat_m, dict):
                 continue
             likes += int(plat_m.get("likes") or 0)

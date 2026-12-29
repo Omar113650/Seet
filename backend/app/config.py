@@ -1,9 +1,12 @@
 import os
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AI_KEY_VARS = ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "TOGETHERAI_API_KEY")
+DEV_SECRET = "dev-only-change-me"
+PUBLIC_SECRETS = {DEV_SECRET, "change-me-to-a-long-random-string-of-at-least-32-chars"}  # both are in the public repo
 
 
 class Settings(BaseSettings):
@@ -12,7 +15,7 @@ class Settings(BaseSettings):
     # Core
     database_url: str = "sqlite:///./egbrand.db"
     postgres_url: str = ""  # injected automatically by Vercel Neon integration
-    jwt_secret: str = "dev-only-change-me"
+    jwt_secret: str = DEV_SECRET
     jwt_expire_minutes: int = 60 * 24 * 7
     token_encryption_key: str = ""  # Fernet key for social tokens; derived from jwt_secret when empty (dev only)
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
@@ -33,6 +36,8 @@ class Settings(BaseSettings):
     togetherai_api_key: str = ""
     llm_fast_models: str = "groq/openai/gpt-oss-20b"
     llm_quality_models: str = "groq/openai/gpt-oss-120b,groq/qwen/qwen3.8-27b"
+    # Models that can look at pictures: design review and competitor style study
+    llm_vision_models: str = "gemini/gemini-3.8-flash,openai/gpt-4o-mini"
     llm_timeout_seconds: int = 120
     # Fallback prices when the gateway has no price for a model: "model=in_per_million:out_per_million;..."
     llm_price_overrides: str = ""
@@ -41,8 +46,8 @@ class Settings(BaseSettings):
     # AI background photos. auto: fal (paid) > Cloudflare Workers AI (free tier) > pollinations (free, no key) > mock
     image_provider: str = "auto"  # auto | fal | cloudflare | pollinations | mock
     fal_key: str = ""
-    fal_model: str = "fal-ai/flux/schnell"
-    image_cost_usd: float = 0.003  # per fal image, for the cost page
+    fal_model: str = "fal-ai/nano-banana-2"  # follows Arabic text and keeps a real product photo intact ("<model>/edit")
+    image_cost_usd: float = 0.08  # per fal image at 1K, for the cost page (fal.ai/pricing, Dec 2026)
     cf_account_id: str = ""
     cf_api_token: str = ""
     cf_image_model: str = "@cf/black-forest-labs/flux-1-schnell"
@@ -78,12 +83,22 @@ class Settings(BaseSettings):
     meta_graph_version: str = "v23.0"
     meta_redirect_path: str = "/api/social/meta/callback"
     meta_redirect_uri: str = ""  # optional explicit override (e.g. https://seet-api.vercel.app/api/social/meta/callback)
+    meta_extra_scopes: str = ""  # e.g. instagram_manage_insights, after Meta approves it for the app
     meta_page_access_token: str = ""  # optional pre-configured token for 1-click connect without pasting in UI
     # Direct Instagram Login (API setup with Instagram Login — no Facebook Page required)
     instagram_app_id: str = ""
     instagram_app_secret: str = ""
     instagram_redirect_path: str = "/api/social/instagram/callback"
     instagram_redirect_uri: str = ""
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _never_empty(cls, v: str) -> str:
+        return v.strip() or DEV_SECRET  # a blank line in .env must not turn into a blank signing key
+
+    @property
+    def insecure_secret(self) -> bool:
+        return self.jwt_secret in PUBLIC_SECRETS and "localhost" not in self.public_base_url and "127.0.0.1" not in self.public_base_url
 
     def export_ai_env(self) -> None:
         """Copies AI keys loaded from .env into os.environ so LiteLLM discovers them automatically."""

@@ -1,9 +1,10 @@
 // Draws logos and post designs on canvas with real Arabic web fonts (correct shaping, no AI text artifacts).
 import { ICONS } from "./catalog";
+import { TEMPLATES } from "./templates";
 import type { Dna, Post } from "./types";
 
 const fontReady: Record<string, Promise<unknown>> = {};
-function ensureFont(fam: string, sample: string) {
+export function ensureFont(fam: string, sample: string) {
   if (!fontReady[fam]) {
     fontReady[fam] = Promise.all([
       document.fonts.load(`700 40px "${fam}"`, sample || "نص عربي Abc"),
@@ -26,13 +27,13 @@ export function palette(dna: Dna) {
 }
 export const nameOf = (dna: Dna) => dna.names?.[dna.chosen || 0] || { ar: "براند", en: "Brand", meaning: "" };
 
-function lum(hex: string) {
+export function lum(hex: string) {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
-const onColor = (bg: string, dark: string, light: string) => (lum(bg) > 0.45 ? dark : light);
+export const onColor = (bg: string, dark: string, light: string) => (lum(bg) > 0.45 ? dark : light);
 
-function drawIcon(ctx: CanvasRenderingContext2D, key: string, cx: number, cy: number, size: number, color: string, lw = 7) {
+export function drawIcon(ctx: CanvasRenderingContext2D, key: string, cx: number, cy: number, size: number, color: string, lw = 7) {
   ctx.save();
   ctx.translate(cx - size / 2, cy - size / 2);
   ctx.scale(size / 100, size / 100);
@@ -43,7 +44,7 @@ function drawIcon(ctx: CanvasRenderingContext2D, key: string, cx: number, cy: nu
   ctx.stroke(new Path2D(ICONS[key] || ICONS.spark));
   ctx.restore();
 }
-const setFont = (ctx: CanvasRenderingContext2D, w: number, s: number, fam: string) => {
+export const setFont = (ctx: CanvasRenderingContext2D, w: number, s: number, fam: string) => {
   ctx.font = `${w} ${s}px "${fam}", "IBM Plex Sans Arabic", sans-serif`;
 };
 function fit(ctx: CanvasRenderingContext2D, text: string, w: number, size: number, fam: string, maxW: number, min = 24) {
@@ -51,7 +52,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, w: number, size: numbe
   setFont(ctx, w, s, fam);
   while (ctx.measureText(text).width > maxW && s > min) setFont(ctx, w, (s -= 2), fam);
 }
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   const out: string[] = [];
   String(text || "").split("\n").forEach((par) => {
     let line = "";
@@ -66,7 +67,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   });
   return out;
 }
-function rrect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function rrect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
   else ctx.rect(x, y, w, h);
@@ -113,10 +114,10 @@ export async function drawLogo(cv: HTMLCanvasElement, dna: Dna, variant: number)
   }
 }
 
-type PostLike = Pick<Post, "format" | "headline" | "cta" | "occasion"> & { design?: Post["design"]; bg_url?: string | null };
+export type PostLike = Pick<Post, "format" | "headline" | "cta" | "occasion"> & { design?: Post["design"]; bg_url?: string | null };
 
 const imgCache: Record<string, Promise<HTMLImageElement | null>> = {};
-function loadImage(url: string): Promise<HTMLImageElement | null> {
+export function loadImage(url: string): Promise<HTMLImageElement | null> {
   if (!imgCache[url]) {
     imgCache[url] = new Promise((resolve) => {
       const img = new Image();
@@ -129,7 +130,7 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
   return imgCache[url];
 }
 
-function rgba(hex: string, a: number) {
+export function rgba(hex: string, a: number) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
@@ -193,7 +194,7 @@ function textBlock(ctx: CanvasRenderingContext2D, o: {
   return total;
 }
 
-function brandMark(ctx: CanvasRenderingContext2D, dna: Dna, x: number, y: number, color: string, align: "right" | "center" = "right", size = 44) {
+export function brandMark(ctx: CanvasRenderingContext2D, dna: Dna, x: number, y: number, color: string, align: "right" | "center" = "right", size = 44) {
   const n = nameOf(dna);
   setFont(ctx, 700, size, dna.font_ar);
   ctx.textBaseline = "middle";
@@ -220,20 +221,28 @@ function badge(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 }
 
 /** Draws a finished post design. Text is real Arabic type over an optional background photo. */
+const turns = new WeakMap<HTMLCanvasElement, number>();
 export async function drawPost(cv: HTMLCanvasElement, dna: Dna, post: PostLike) {
   const W = 1080, H = post.format === "post" ? 1080 : 1920, tall = H > W;
-  cv.width = W;
-  cv.height = H;
-  const ctx = cv.getContext("2d")!;
   const p = palette(dna);
   const d = post.design || {};
+  const turn = (turns.get(cv) || 0) + 1;
+  turns.set(cv, turn);
   await ensureFont(dna.font_ar, post.headline + nameOf(dna).ar);
   await ensureFont("IBM Plex Sans Arabic", "نص عربي");
   const img = post.bg_url ? await loadImage(post.bg_url) : null;
-  let layout = d.layout || "bold";
+  const full = post.format !== "reel" && d.mode === "ai" && d.ai_design_url ? await loadImage(d.ai_design_url) : null;
+  if (turns.get(cv) !== turn) return; // a newer draw on this canvas started while the pictures were loading
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d")!;
+  ctx.direction = "rtl";
+  if (full) { drawCover(ctx, full, 0, 0, W, H); return; } // a complete design made by the image model
+  const template = TEMPLATES[d.layout || ""];
+  if (template && (img || !template.needsPhoto)) { template.draw({ ctx, W, H, tall, dna, p, post, d, img }); return; }
+  let layout = template ? "bold" : d.layout || "bold";
   if ((layout === "photo_overlay" || layout === "photo_split") && !img) layout = "bold";
   const M = 80, badgeText = d.badge || "", sub = d.subheadline || "";
-  ctx.direction = "rtl";
 
   if (layout === "photo_overlay") {
     drawCover(ctx, img!, 0, 0, W, H);

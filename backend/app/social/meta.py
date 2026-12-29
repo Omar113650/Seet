@@ -61,7 +61,7 @@ def login_url(state: str) -> str:
         "client_id": s.meta_app_id,
         "redirect_uri": redirect_uri(),
         "state": state,
-        "scope": ",".join(SCOPES),
+        "scope": ",".join([*SCOPES, *(x.strip() for x in s.meta_extra_scopes.split(",") if x.strip())]),
         "response_type": "code",
         "auth_type": "rerequest",
     })
@@ -154,6 +154,19 @@ def post_metrics(platform: str, external_id: str, token: str, *, direct_ig: bool
             except MetaError:
                 pass
     return {k: v for k, v in out.items() if v is not None}
+
+
+@_network_safe
+def instagram_posts(ig_user_id: str, token: str, username: str = "", *, direct_ig: bool = False, limit: int = 9) -> list[dict]:
+    """Recent posts through Meta's official API: our own, or (with a username) another public business account's.
+    The second one needs instagram_manage_insights on the app: set META_EXTRA_SCOPES once Meta approves it."""
+    media = f"media.limit({limit}){{media_type,media_url,thumbnail_url,permalink,caption,like_count}}"
+    with httpx.Client(timeout=30) as c:
+        fields = f"business_discovery.username({username}){{{media}}}" if username else media
+        data = _check(c.get(f"{_graph(direct_ig)}/{ig_user_id}", params={"fields": fields, "access_token": token}))
+    rows = (((data.get("business_discovery") if username else data) or {}).get("media") or {}).get("data") or []
+    return [{"url": m.get("thumbnail_url") or m.get("media_url"), "source": m.get("permalink", ""), "note": (m.get("caption") or "")[:120]}
+            for m in rows if m.get("thumbnail_url") or m.get("media_url")]
 
 
 @_network_safe

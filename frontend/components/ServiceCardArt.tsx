@@ -6,12 +6,8 @@ const OPTIONAL_PHOTOS: Record<string, string> = {
   discovery: "/images/srv-discovery.jpg",
   strategy: "/images/srv-strategy.jpg",
   identity: "/images/srv-identity.jpg",
-  content: "/images/srv-content.jpg",
   reels: "/images/srv-video.jpg",
   trends: "/images/srv-trends.jpg",
-  quality: "/images/srv-quality.jpg",
-  "publish-ads": "/images/srv-publish-ads.jpg",
-  reports: "/images/srv-reports.jpg",
 };
 
 const CURATED_UNSPLASH: Record<string, string> = {

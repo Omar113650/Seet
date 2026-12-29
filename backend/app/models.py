@@ -45,6 +45,7 @@ class Brand(Base):
     dna: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # Brand DNA: single source of truth
     discovery: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # questionnaire answers, AI follow-ups, website excerpt
     strategy: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # marketing strategy built from the discovery
+    style: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # visual references and the style study
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

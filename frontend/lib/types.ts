@@ -33,7 +33,7 @@ export type Dna = {
 
 export type Brand = {
   id: string; name: string; brief: Brief; dna: Dna | null; created_at: string;
-  discovery: Discovery; strategy: Strategy | null;
+  discovery: Discovery; strategy: Strategy | null; style?: StyleKit | null;
 };
 
 export type Question = { id: string; label: string; type: "text" | "textarea" | "select" | "multi" | "url"; options?: string[]; required?: boolean };
@@ -59,12 +59,27 @@ export type Strategy = {
   last_report_update?: { month: string; note: string; applied_at: string };
 };
 
-export type Layout = "photo_overlay" | "photo_split" | "bold" | "offer" | "minimal" | "quote";
+export type Layout = "photo_overlay" | "photo_split" | "bold" | "offer" | "minimal" | "quote"
+  | "poster" | "arch" | "editorial" | "spec" | "stage" | "collage" | "price" | "ticket" | "typewall";
+
+export type DesignVariant = {
+  id: string; mode: "template" | "ai"; layout?: Layout; bg_url?: string | null; image_url?: string | null;
+  score: number | null; verdict: "pass" | "warn" | "fail" | "unchecked"; notes: string[];
+};
+export type StyleRef = { id: string; kind: "own" | "competitor" | "product"; url: string; note: string; source: string };
+export type StyleKit = {
+  refs?: StyleRef[];
+  profile?: { summary: string; do: string[]; avoid: string[]; gap: string; templates: Layout[]; at: string } | null;
+};
 
 export type PostDesign = {
   subheadline?: string;
   badge?: string;
   layout?: Layout;
+  facts?: { label: string; value: string }[];
+  mode?: "template" | "ai"; // which of the two the owner picked
+  ai_design_url?: string | null;
+  variants?: DesignVariant[];
   visual_prompt?: string;
   photo_query?: string;
   photo_credit?: { name: string; url: string; source: string };
@@ -83,6 +98,7 @@ export type QualityReview = {
     claims: QualityCheckItem;
     rights: QualityCheckItem;
   };
+  design?: { score: number; verdict: "pass" | "warn" | "fail"; notes: string[] };
   fixes: string[];
   suggested_headline?: string;
   suggested_caption?: string;

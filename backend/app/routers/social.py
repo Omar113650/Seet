@@ -117,9 +117,8 @@ def status():
 @router.post("/meta/configure")
 def configure_meta(body: MetaConfigIn, user: User = Depends(current_user)):
     """Saves META_APP_ID and META_APP_SECRET to backend/.env and activates live OAuth immediately."""
-    s = get_settings()
-    if s.admin_emails.strip() and not is_admin(user):
-        raise HTTPException(403, "الإعداد ده للأدمن فقط")
+    if not is_admin(user):  # app keys are shared by every company, so an empty ADMIN_EMAILS means nobody, not everybody
+        raise HTTPException(403, "الإعداد ده للأدمن فقط. ضيف إيميلك في ADMIN_EMAILS على السيرفر الأول")
     app_id = body.app_id.strip()
     app_secret = body.app_secret.strip()
     if not app_id.isdigit():
@@ -326,9 +325,8 @@ def meta_callback(code: str = "", state: str = "", error: str = "", db: Session 
 @router.post("/instagram/configure")
 def configure_instagram(body: MetaConfigIn, user: User = Depends(current_user)):
     """Saves INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET to activate standalone Instagram Login OAuth."""
-    s = get_settings()
-    if s.admin_emails.strip() and not is_admin(user):
-        raise HTTPException(403, "الإعداد ده للأدمن فقط")
+    if not is_admin(user):  # app keys are shared by every company, so an empty ADMIN_EMAILS means nobody, not everybody
+        raise HTTPException(403, "الإعداد ده للأدمن فقط. ضيف إيميلك في ADMIN_EMAILS على السيرفر الأول")
     app_id = body.app_id.strip()
     app_secret = body.app_secret.strip()
     if not app_id.isdigit():

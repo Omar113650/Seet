@@ -7,6 +7,7 @@
 - Enforces a monthly AI budget per company.
 """
 
+import base64
 import json
 import logging
 import os
@@ -31,12 +32,9 @@ SYSTEM_PROMPT = (
 
 # Default approximate USD prices per 1M tokens (input, output)
 DEFAULT_PRICES: dict[str, tuple[float, float]] = {
-    "groq/llama-3.3-70b-versatile": (0.59, 0.79),
-    "groq/llama-3.1-8b-instant": (0.05, 0.08),
     "groq/openai/gpt-oss-120b": (0.15, 0.75),
     "groq/openai/gpt-oss-20b": (0.10, 0.50),
     "gemini/gemini-2.5-flash": (0.15, 0.60),
-    "gemini/gemini-2.0-flash": (0.10, 0.40),
     "openai/gpt-4o-mini": (0.15, 0.60),
 }
 
@@ -133,12 +131,19 @@ def _key(env_name: str, attr_name: str) -> str:
     return (os.environ.get(env_name) or getattr(s, attr_name, "") or "").strip()
 
 
-def _call_openai_compat(url: str, api_key: str, model_id: str, prompt: str, max_tokens: int, timeout: int) -> tuple[str, int, int]:
+def _mime(data: bytes) -> str:
+    return "image/png" if data[:4] == b"\x89PNG" else "image/webp" if data[8:12] == b"WEBP" else "image/jpeg"
+
+
+def _call_openai_compat(url: str, api_key: str, model_id: str, prompt: str, max_tokens: int, timeout: int,
+                 images: list[bytes] | None = None) -> tuple[str, int, int]:
     payload = {
         "model": model_id,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
+            {"role": "user", "content": prompt if not images else [
+                {"type": "text", "text": prompt},
+                *({"type": "image_url", "image_url": {"url": f"data:{_mime(i)};base64,{base64.b64encode(i).decode()}"}} for i in images)]},
         ],
         "max_tokens": max_tokens,
         "temperature": 0.4,
@@ -161,11 +166,13 @@ def _call_openai_compat(url: str, api_key: str, model_id: str, prompt: str, max_
     return text, in_tok, out_tok
 
 
-def _call_gemini(api_key: str, model_id: str, prompt: str, max_tokens: int, timeout: int) -> tuple[str, int, int]:
+def _call_gemini(api_key: str, model_id: str, prompt: str, max_tokens: int, timeout: int,
+                 images: list[bytes] | None = None) -> tuple[str, int, int]:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
     payload = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "contents": [{"role": "user", "parts": [{"text": prompt}, *(
+            {"inlineData": {"mimeType": _mime(i), "data": base64.b64encode(i).decode()}} for i in images or [])]}],
         "generationConfig": {
             "temperature": 0.4,
             "maxOutputTokens": max_tokens,
@@ -192,7 +199,8 @@ def _call_gemini(api_key: str, model_id: str, prompt: str, max_tokens: int, time
     return text, in_tok, out_tok
 
 
-def _call_model(model: str, prompt: str, max_tokens: int, timeout: int) -> tuple[str, int, int]:
+def _call_model(model: str, prompt: str, max_tokens: int, timeout: int,
+                 images: list[bytes] | None = None) -> tuple[str, int, int]:
     if model.startswith("groq/"):
         key = _key("GROQ_API_KEY", "groq_api_key")
         if not key:
@@ -202,12 +210,12 @@ def _call_model(model: str, prompt: str, max_tokens: int, timeout: int) -> tuple
         key = _key("GEMINI_API_KEY", "gemini_api_key")
         if not key:
             raise RuntimeError("GEMINI_API_KEY غير مضبوط")
-        return _call_gemini(key, model[7:], prompt, max_tokens, timeout)
+        return _call_gemini(key, model[7:], prompt, max_tokens, timeout, images)
     if model.startswith("openai/"):
         key = _key("OPENAI_API_KEY", "openai_api_key")
         if not key:
             raise RuntimeError("OPENAI_API_KEY غير مضبوط")
-        return _call_openai_compat("https://api.openai.com/v1/chat/completions", key, model[7:], prompt, max_tokens, timeout)
+        return _call_openai_compat("https://api.openai.com/v1/chat/completions", key, model[7:], prompt, max_tokens, timeout, images)
     import litellm
 
     response = litellm.completion(
@@ -240,19 +248,13 @@ def candidate_models(tier: str) -> list[str]:
         if m and m not in out:
             out.append(m)
 
-    # Prefer fast, battle-tested Groq Llama models first when GROQ_API_KEY is available
+    # Groq shut down its Llama models on 2026-08-16 and Google shut down gemini-2.0-flash on 2026-06-01.
     if has_groq:
-        if tier == "fast":
-            add("groq/llama-3.1-8b-instant")
-            add("groq/llama-3.3-70b-versatile")
-        else:
-            add("groq/llama-3.3-70b-versatile")
-            add("groq/llama-3.1-8b-instant")
+        add("groq/openai/gpt-oss-20b" if tier == "fast" else "groq/openai/gpt-oss-120b")
+        add("groq/openai/gpt-oss-120b" if tier == "fast" else "groq/openai/gpt-oss-20b")
 
-    # Then Gemini direct REST fallback when GEMINI_API_KEY is available
     if has_gemini:
-        add("gemini/gemini-2.5-flash")
-        add("gemini/gemini-2.0-flash")
+        add("gemini/gemini-3.8-flash")
 
     if has_openai:
         add("openai/gpt-4o-mini")
@@ -277,7 +279,7 @@ def probe_providers() -> dict[str, str]:
     results: dict[str, str] = {}
     if _key("GROQ_API_KEY", "groq_api_key"):
         try:
-            _call_model("groq/llama-3.1-8b-instant", 'Return {"ok":true}', 32, 15)
+            _call_model("groq/openai/gpt-oss-20b", 'Return {"ok":true}', 256, 15)
             results["groq"] = "ok"
         except Exception as exc:
             results["groq"] = f"error: {str(exc)[:140]}"
@@ -286,7 +288,7 @@ def probe_providers() -> dict[str, str]:
 
     if _key("GEMINI_API_KEY", "gemini_api_key"):
         try:
-            _call_model("gemini/gemini-2.5-flash", 'Return {"ok":true}', 32, 15)
+            _call_model("gemini/gemini-3.8-flash", 'Return {"ok":true}', 256, 15)
             results["gemini"] = "ok"
         except Exception as exc:
             results["gemini"] = f"error: {str(exc)[:140]}"
@@ -359,3 +361,38 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
     if errors_summary:
         raise AIError("upstream_error", " | ".join(errors_summary[:2]))
     raise last_error or AIError("no_models", "مفيش موديلات متظبطة للـ AI")
+
+
+def vision_models() -> list[str]:
+    keys = {"gemini": _key("GEMINI_API_KEY", "gemini_api_key"), "openai": _key("OPENAI_API_KEY", "openai_api_key")}
+    return [m.strip() for m in get_settings().llm_vision_models.split(",") if keys.get(m.strip().split("/", 1)[0])]
+
+
+def vision_ready() -> bool:
+    return get_settings().ai_live and bool(vision_models())
+
+
+def vision_json(db: Session, prompt: str, images: list[bytes], *, company_id: str, feature: str, brand_id: str | None = None,
+                max_tokens: int = 2000):
+    """Like complete_json, for models that can look at pictures. The images are sent inline, never as public links."""
+    s = get_settings()
+    company = db.get(Company, company_id)
+    budget = company.monthly_ai_budget_usd if company else s.default_monthly_ai_budget_usd
+    if budget and month_spend(db, company_id) >= budget:
+        raise AIError("budget_exceeded", "الشركة وصلت لحد ميزانية الـ AI الشهرية")
+    errors = []
+    for model in vision_models():
+        started = time.monotonic()
+        in_tok = out_tok = 0
+        try:
+            text, in_tok, out_tok = _call_model(model, prompt, max_tokens, s.llm_timeout_seconds, images)
+            data = parse_json(text)
+        except Exception as exc:
+            log.warning("vision model %s failed: %s", model, exc)
+            errors.append(f"{model}: {str(exc)[:140]}")
+            data = None
+        _record(db, company_id=company_id, brand_id=brand_id, feature=feature, model=model, in_tok=in_tok, out_tok=out_tok,
+                cost=_cost(model, in_tok, out_tok), ms=int((time.monotonic() - started) * 1000), ok=data is not None)
+        if data is not None:
+            return data
+    raise AIError("upstream_error", " | ".join(errors[:2]) or "مفيش موديل بيشوف صور متظبط")

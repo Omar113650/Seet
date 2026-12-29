@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, waitJob } from "@/lib/api";
 import { FORMAT_LABEL, LAYOUTS, MONTHS, PLATFORMS, STATUS_LABEL } from "@/lib/catalog";
 import { canvasBlob, downloadCanvas, drawPost, nameOf } from "@/lib/render";
+import DesignPicker from "./DesignPicker";
 import ReelEditor from "./ReelEditor";
 import { AlertIcon, CheckIcon } from "./UiIcons";
 import type { Dna, Job, Post } from "@/lib/types";
@@ -88,6 +89,12 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
   const checkQuality = () => run("حارس الجودة بيراجع اللهجة والادعاءات والحقوق…", async () => {
     const t = toDraft(post);
     if (JSON.stringify(t) !== JSON.stringify(draft)) await api<Post>(`/api/posts/${post.id}`, { method: "PATCH", body: draft });
+    if (ref.current && post.format !== "reel") { // the reviewer has to see the finished design, not just the words
+      await drawPost(ref.current, dna, view);
+      const form = new FormData();
+      form.append("file", await canvasBlob(ref.current), `post-${post.day}.png`);
+      await api<Post>(`/api/posts/${post.id}/image`, { form });
+    }
     await waitJob(await api<Job>(`/api/posts/${post.id}/quality-check`, { method: "POST" }));
     await reload();
   });
@@ -107,11 +114,6 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
         <span className="tag">{FORMAT_LABEL[post.format] || post.format}</span>
         {post.pillar && <span className="tag">{post.pillar}</span>}
         {post.occasion && <span className="tag gold">{post.occasion}</span>}
-        {qr && (
-          <span className={`tag ${VERDICT_LABEL[qr.verdict]?.[1] || "gold"}`}>
-            حارس الجودة {qr.score}/100
-          </span>
-        )}
         {plan && post.status === "draft" && (
           <span className="tag gold" title="المنسّق حدد الميعاد. أول ما تعتمد البوست هيتجدول لوحده">
             مخطط {plan.local_at.replace("T", " ")} · {plan.platforms.map((p) => PLATFORMS.find((x) => x.id === p)?.ab || p).join(" ")}
@@ -132,16 +134,22 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
         <div className="canvasbox"><canvas ref={ref} className={post.format === "post" ? "" : "story"} aria-label={`تصميم: ${draft.headline}`} /></div>
       )}
 
-      <div className="row" style={{ gap: 6 }}>
-        <button className="btn sm" type="button" onClick={() => setPreview(!preview)}>{preview ? "التصميم بس" : "معاينة كبوست"}</button>
-        <button className="btn sm" type="button" onClick={copyCaption}>{copied ? "اتنسخ ✓" : "نسخ الكابشن"}</button>
-        <button className="btn sm" type="button" onClick={() => ref.current && downloadCanvas(ref.current, `post-${post.day}.png`)}>PNG</button>
-        {!locked && (
-          <button className="btn sm outline-brand" type="button" disabled={!!busy} onClick={checkQuality}>
-            {qr ? "أعد فحص الجودة" : "حارس الجودة"}
-          </button>
-        )}
-      </div>
+      {post.format === "post" || post.format === "story" ? !locked && <DesignPicker post={post} dna={dna} onChange={onChange} /> : null}
+
+      {!locked && !preview && <p className="cap">{draft.caption}</p>}
+      {locked && post.video_url && <video className="lockedvideo" src={post.video_url} controls playsInline preload="metadata" aria-label="فيديو الريل" />}
+      {locked && <p className="small muted" style={{ whiteSpace: "pre-wrap" }}>{post.caption}</p>}
+
+
+      {(busy || error) && <p className={`status small ${error ? "err" : ""}`} aria-live="polite">{error || busy}</p>}
+      {!locked && (
+        <div className="row">
+          {post.approved
+            ? <button className="btn" type="button" onClick={() => patch({ approved: false })}>إلغاء الاعتماد</button>
+            : <button className="btn primary" type="button" disabled={!!busy} onClick={approve}>{plan ? "اعتمد وجدول" : "اعتمد"}</button>}
+          <button className="btn" type="button" disabled={!!busy} onClick={checkQuality}>{qr ? "أعد فحص الجودة" : "افحص الجودة"}</button>
+        </div>
+      )}
 
       {qr && (
         <div className={`qbox ${qr.verdict}`}>
@@ -153,6 +161,7 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
             <div><span style={{ color: qr.checks.dialect.ok ? "var(--ok-text)" : "var(--warn-text)" }}>{qr.checks.dialect.ok ? <CheckIcon size={14} /> : <AlertIcon size={14} />}</span><span><b>اللهجة:</b> {qr.checks.dialect.note}</span></div>
             <div><span style={{ color: qr.checks.claims.ok ? "var(--ok-text)" : "var(--warn-text)" }}>{qr.checks.claims.ok ? <CheckIcon size={14} /> : <AlertIcon size={14} />}</span><span><b>الادعاءات:</b> {qr.checks.claims.note}</span></div>
             <div><span style={{ color: qr.checks.rights.ok ? "var(--ok-text)" : "var(--warn-text)" }}>{qr.checks.rights.ok ? <CheckIcon size={14} /> : <AlertIcon size={14} />}</span><span><b>الحقوق:</b> {qr.checks.rights.note}</span></div>
+            {qr.design && <div><span style={{ color: qr.design.verdict === "pass" ? "var(--ok-text)" : "var(--warn-text)" }}>{qr.design.verdict === "pass" ? <CheckIcon size={14} /> : <AlertIcon size={14} />}</span><span><b>التصميم:</b> {qr.design.score}/100{qr.design.notes.length ? ` · ${qr.design.notes.join(" · ")}` : ""}</span></div>}
           </div>
           {qr.fixes.length > 0 && (
             <ul className="clean small muted">
@@ -177,6 +186,38 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
 
       {!locked && (
         <>
+          {post.format === "reel"
+            ? <ReelEditor post={post} dna={dna} onChange={onChange} />
+            : <button className="btn sm" type="button" disabled={!!busy} onClick={() => patch({ format: "reel" })}>حوّله لريل بصوت وموسيقى</button>}
+          <details>
+            <summary>عدّل الكلام</summary>
+            <div className="stack">
+            <div className="row" style={{ marginTop: 8 }}>
+              <input type="text" value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="مثلاً: خليه أقصر وأكتر حماس" aria-label="تعليمات التعديل" style={{ flex: 1 }} />
+              <button className="btn sm" type="button" disabled={!!busy} onClick={rewrite}>أعد الصياغة</button>
+            </div>
+          <label className="f">العنوان على التصميم
+            <input type="text" value={draft.headline} onChange={(e) => setDraft({ ...draft, headline: e.target.value })} onBlur={saveText} />
+          </label>
+          <div className="grid2" style={{ gap: 8 }}>
+            <label className="f">السطر التاني
+              <input type="text" value={draft.subheadline} onChange={(e) => setDraft({ ...draft, subheadline: e.target.value })} onBlur={saveText} />
+            </label>
+            <label className="f">الشارة (خصم، جديد…)
+              <input type="text" value={draft.badge} onChange={(e) => setDraft({ ...draft, badge: e.target.value })} onBlur={saveText} />
+            </label>
+          </div>
+          <label className="f">زرار الدعوة (CTA)
+            <input type="text" value={draft.cta} onChange={(e) => setDraft({ ...draft, cta: e.target.value })} onBlur={saveText} />
+          </label>
+          <label className="f">الكابشن
+            <textarea rows={3} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} onBlur={saveText} />
+          </label>
+            </div>
+          </details>
+          <details>
+            <summary>غيّر الصورة أو القالب</summary>
+            <div className="stack">
           <div className="row" style={{ gap: 6 }}>
             <label className="f" style={{ flex: 1, minWidth: 140 }}>شكل التصميم
               <select value={post.design?.layout || "bold"} onChange={(e) => patch({ layout: e.target.value })}>
@@ -195,53 +236,18 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
           {post.design?.photo_credit && (
             <p className="small muted">الصورة: <a href={post.design.photo_credit.url} target="_blank" rel="noreferrer">{post.design.photo_credit.name}</a> على {post.design.photo_credit.source}</p>
           )}
-          <details>
-            <summary>وصف الصورة اللي عايزها (اختياري)</summary>
             <input type="text" style={{ marginTop: 8 }} value={imgPrompt} onChange={(e) => setImgPrompt(e.target.value)}
               placeholder={post.design?.photo_query || post.design?.visual_prompt || "مثلاً: white SUV showroom"} aria-label="وصف صورة الخلفية" />
             <p className="small muted" style={{ marginTop: 4 }}>للصورة الحقيقية اكتب كلمتين بالإنجليزي (مثلاً: coffee latte art). للـ AI اوصف المشهد.</p>
-          </details>
-          <label className="f">العنوان على التصميم
-            <input type="text" value={draft.headline} onChange={(e) => setDraft({ ...draft, headline: e.target.value })} onBlur={saveText} />
-          </label>
-          <div className="grid2" style={{ gap: 8 }}>
-            <label className="f">السطر التاني
-              <input type="text" value={draft.subheadline} onChange={(e) => setDraft({ ...draft, subheadline: e.target.value })} onBlur={saveText} />
-            </label>
-            <label className="f">الشارة (خصم، جديد…)
-              <input type="text" value={draft.badge} onChange={(e) => setDraft({ ...draft, badge: e.target.value })} onBlur={saveText} />
-            </label>
-          </div>
-          <label className="f">زرار الدعوة (CTA)
-            <input type="text" value={draft.cta} onChange={(e) => setDraft({ ...draft, cta: e.target.value })} onBlur={saveText} />
-          </label>
-          <label className="f">الكابشن
-            <textarea rows={3} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} onBlur={saveText} />
-          </label>
-          {post.format === "reel"
-            ? <ReelEditor post={post} dna={dna} onChange={onChange} />
-            : <button className="btn sm" type="button" disabled={!!busy} onClick={() => patch({ format: "reel" })}>حوّله لريل بصوت وموسيقى</button>}
-          <details>
-            <summary>عدّل الكلام بالـ AI</summary>
-            <div className="row" style={{ marginTop: 8 }}>
-              <input type="text" value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="مثلاً: خليه أقصر وأكتر حماس" aria-label="تعليمات التعديل" style={{ flex: 1 }} />
-              <button className="btn sm" type="button" disabled={!!busy} onClick={rewrite}>أعد الصياغة</button>
             </div>
           </details>
         </>
       )}
-      {locked && post.video_url && <video className="lockedvideo" src={post.video_url} controls playsInline preload="metadata" aria-label="فيديو الريل" />}
-      {locked && <p className="small muted" style={{ whiteSpace: "pre-wrap" }}>{post.caption}</p>}
-
-      {(busy || error) && <p className={`status small ${error ? "err" : ""}`}>{error || busy}</p>}
-      {!locked && (
-        <div className="row">
-          <div className="spacer" />
-          {post.approved
-            ? <button className="btn sm" type="button" onClick={() => patch({ approved: false })}>إلغاء الاعتماد</button>
-            : <button className="btn sm primary" type="button" disabled={!!busy} onClick={approve}>{plan ? "اعتمد وجدول" : "اعتمد"}</button>}
-        </div>
-      )}
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn sm" type="button" onClick={() => setPreview(!preview)}>{preview ? "التصميم بس" : "معاينة كبوست"}</button>
+        <button className="btn sm" type="button" onClick={copyCaption}>{copied ? "اتنسخ ✓" : "نسخ الكابشن"}</button>
+        <button className="btn sm" type="button" onClick={() => ref.current && downloadCanvas(ref.current, `post-${post.day}.png`)}>نزّل الصورة</button>
+      </div>
     </article>
   );
 }

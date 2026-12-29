@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Brand, Post, SocialAccount
 from . import discovery as disc
-from . import verticals
+from . import templates, verticals
 from . import mock, prompts, timing
 from .catalog import AD_PLATFORMS, FONTS_AR, FONTS_EN, ICONS, LAYOUTS, MARKETS, PALETTE_ROLES, POST_FORMATS
 from .llm import AIError, complete_json
@@ -117,7 +117,7 @@ def normalize_dna(d: dict, preferred_name: str = "") -> dict:
 def brand_context(brand: Brand, limit: int = 5000) -> str:
     """What every prompt should know: the owner's discovery answers plus the essentials of the agreed strategy."""
     brief = brand.brief or {}
-    parts = [disc.as_text(brand.discovery, 3500), verticals.as_text(brief.get("vertical"), brief.get("market", "EG"))]
+    parts = [templates.as_text(brief.get("vertical"), brand.style), disc.as_text(brand.discovery, 3500), verticals.as_text(brief.get("vertical"), brief.get("market", "EG"))]
     st = brand.strategy or {}
     if st:
         pos = st.get("positioning") or {}
@@ -307,7 +307,9 @@ def clean_design(x: dict) -> dict:
     layout = x.get("layout") if x.get("layout") in LAYOUTS else "bold"
     return {"subheadline": str(x.get("subheadline") or "")[:120], "badge": str(x.get("badge") or "")[:30],
             "layout": layout, "visual_prompt": str(x.get("visual_prompt") or "")[:600],
-            "photo_query": str(x.get("photo_query") or "")[:80]}
+            "photo_query": str(x.get("photo_query") or "")[:80],
+            "facts": [{"label": str(f["label"])[:24], "value": str(f["value"])[:24]} for f in _list(x.get("facts"), 3)
+                      if isinstance(f, dict) and f.get("label") and f.get("value")]}
 
 
 def generate_calendar(db: Session, brand: Brand, year: int, month: int, count: int = 12) -> list[Post]:
@@ -345,6 +347,9 @@ def rewrite_post(db: Session, brand: Brand, post: Post, instruction: str) -> Pos
         if isinstance(data.get("hashtags"), list):
             post.hashtags = [str(h).strip() for h in data["hashtags"][:6] if str(h).strip()]
         post.cta = str(data.get("cta") or post.cta).strip()
+        from .designs import drop_painted
+
+        post.design = drop_painted(post.design or {})
         post.image_url = None  # the design must be re-rendered
         post.approved = False
         post.quality_review = None  # invalidate previous Quality Guard score after rewrite

@@ -22,6 +22,12 @@ class CampaignIn(BaseModel):
 
 class ToggleIn(BaseModel):
     active: bool
+    confirm_spend: bool = False  # turning an ad on spends real money, so the owner says yes to that exact step
+
+
+def _needs_confirmation(body: ToggleIn) -> None:
+    if body.active and not body.confirm_spend:
+        raise HTTPException(428, "التشغيل هيبدأ صرف فلوس حقيقية. أكّد الصرف الأول")
 
 
 @router.get("/meta/overview")
@@ -63,6 +69,7 @@ def meta_overview(date_preset: str = "last_30d", user: User = Depends(current_us
 @router.patch("/meta/object/{meta_id}/toggle")
 def toggle_meta_object(meta_id: str, body: ToggleIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Pauses or activates ANY Meta Campaign, Ad Set, or Ad directly in Meta Ads Manager."""
+    _needs_confirmation(body)
     acct = db.scalar(select(SocialAccount).where(
         SocialAccount.company_id == user.company_id,
         SocialAccount.platform == "meta_ads",
@@ -146,6 +153,7 @@ def delete_campaign(campaign_id: str, user: User = Depends(current_user), db: Se
 @router.patch("/campaigns/{campaign_id}/toggle")
 def toggle_campaign(campaign_id: str, body: ToggleIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Switches a launched Meta campaign between ACTIVE and PAUSED (safe on mock and live Meta accounts)."""
+    _needs_confirmation(body)
     c = _campaign(campaign_id, user, db)
     ext = c.external_ids or {}
     mid = ext.get("meta_campaign_id")

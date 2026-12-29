@@ -3,6 +3,8 @@
 The frontend draws logos and posts from these keys (frontend/lib/catalog.ts must list the same values).
 """
 
+from .templates import TEMPLATES
+
 FONTS_AR = ["Reem Kufi", "Cairo", "Tajawal", "El Messiri", "Lalezar", "Amiri", "Changa", "Almarai", "Aref Ruqaa", "Rakkas"]
 FONTS_EN = ["DM Sans", "Playfair Display", "Montserrat", "Cormorant Garamond"]
 ICONS = ["cup", "star8", "arch", "leaf", "drop", "crescent", "spark", "hex", "bag", "chat", "bolt", "sun", "book", "heart"]
@@ -24,8 +26,8 @@ AD_OBJECTIVES = ["وعي بالبراند", "زيارات للمتجر أو ال
 AD_PLATFORMS = ["Instagram + Facebook", "TikTok", "Snapchat", "Google"]
 MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 
-# Post design layouts drawn by frontend/lib/render.ts. Photo layouts need a background image.
-LAYOUTS = ["photo_overlay", "photo_split", "bold", "offer", "minimal", "quote"]
-PHOTO_LAYOUTS = {"photo_overlay", "photo_split"}
+# Post design layouts drawn by frontend/lib/render.ts and templates.ts. Photo layouts need a background image.
+LAYOUTS = [*TEMPLATES, "photo_overlay", "photo_split", "bold", "offer", "minimal", "quote"]
+PHOTO_LAYOUTS = {"photo_overlay", "photo_split", *(k for k, v in TEMPLATES.items() if v["photo"])}
 TIMEZONES = {"Asia/Riyadh": "توقيت السعودية", "Africa/Cairo": "توقيت مصر", "Asia/Dubai": "توقيت الإمارات"}
 DEFAULT_TZ = {"SA": "Asia/Riyadh", "EG": "Africa/Cairo", "AE": "Asia/Dubai"}

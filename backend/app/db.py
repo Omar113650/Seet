@@ -50,7 +50,7 @@ ADDED_COLUMNS = {
         "metrics": "JSON",
         "metrics_at": "TIMESTAMP WITH TIME ZONE",
     },
-    "brands": {"discovery": "JSON", "strategy": "JSON"},
+    "brands": {"discovery": "JSON", "strategy": "JSON", "style": "JSON"},
 }
 
 

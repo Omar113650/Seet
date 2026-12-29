@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+import re
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..ai import designs
 from ..ai import discovery as disc
 from ..ai import verticals
 from ..ai import timing
@@ -12,8 +15,11 @@ from ..ai.services import HEX
 from ..db import get_db
 from ..deps import current_user, get_brand
 from ..jobs import enqueue
-from ..models import AdCampaign, Brand, MonthlyReport, Post, Trend, User
+from ..models import AdCampaign, Brand, MonthlyReport, Post, SocialAccount, Trend, User
+from ..security import decrypt
 from ..serializers import brand_out, job_out, post_out
+from ..social import meta
+from ..storage import save_image
 
 router = APIRouter(prefix="/api", tags=["brands"])
 
@@ -256,3 +262,71 @@ def make_strategy(brand_id: str, user: User = Depends(current_user), db: Session
     if missing:
         raise HTTPException(409, "كمّل الأسئلة الأساسية الأول: " + "، ".join(disc.QUESTIONS[q]["label"] for q in missing))
     return job_out(enqueue(db, user.company_id, "strategy", {"brand_id": brand.id}))
+
+
+REF_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+MAX_REF_BYTES = 8 * 1024 * 1024
+
+
+class StyleImportIn(BaseModel):
+    kind: str = Field(pattern="^(own|competitor)$")
+    username: str = Field(default="", max_length=60)
+
+
+@router.post("/brands/{brand_id}/style/refs")
+async def add_style_refs(brand_id: str, kind: str = Form(...), note: str = Form(default="", max_length=200),
+                         files: list[UploadFile] = File(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Pictures the design studio learns from: our posts, competitors' posts (study only), and the real product photos."""
+    brand = get_brand(brand_id, user, db)
+    if kind not in ("own", "competitor", "product"):
+        raise HTTPException(422, "نوع الصور مش معروف")
+    if len(files) > 12:
+        raise HTTPException(413, "12 صورة بحد أقصى في المرة")
+    ready = []
+    for f in files:
+        data = await f.read(MAX_REF_BYTES + 1)
+        if f.content_type not in REF_TYPES:
+            raise HTTPException(415, "الصور لازم تكون PNG أو JPEG أو WEBP")
+        if len(data) > MAX_REF_BYTES:
+            raise HTTPException(413, "فيه صورة أكبر من 8MB")
+        ready.append((data, f.content_type))
+    designs.add_refs(db, brand, kind, [{"url": save_image(d, user.company_id, REF_TYPES[t], t), "note": note.strip(), "source": ""} for d, t in ready])
+    return brand_out(brand)
+
+
+@router.delete("/brands/{brand_id}/style/refs/{ref_id}")
+def delete_style_ref(brand_id: str, ref_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    brand = get_brand(brand_id, user, db)
+    brand.style = {**(brand.style or {}), "refs": [r for r in designs.refs_of(brand) if r["id"] != ref_id]}
+    db.commit()
+    return brand_out(brand)
+
+
+@router.post("/brands/{brand_id}/style/import")
+def import_style_refs(brand_id: str, body: StyleImportIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Reads recent Instagram posts through Meta's official API, never by scraping."""
+    brand = get_brand(brand_id, user, db)
+    username = body.username.strip().lstrip("@")
+    if body.kind == "competitor" and not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username):
+        raise HTTPException(422, "اكتب اسم حساب انستجرام صحيح")
+    acct = db.scalar(select(SocialAccount).where(SocialAccount.company_id == user.company_id, SocialAccount.platform == "instagram",
+                                                 SocialAccount.provider != "mock"))
+    if not acct:
+        raise HTTPException(409, "اربط انستجرام الأول، أو ارفع سكرين شوت للبوستات")
+    direct = acct.provider == "instagram"
+    if direct and body.kind == "competitor":
+        raise HTTPException(409, "قراءة حسابات المنافسين محتاجة ربط عن طريق فيسبوك، أو ارفع سكرين شوت")
+    try:
+        rows = meta.instagram_posts(acct.external_id, decrypt(acct.access_token_enc), username if body.kind == "competitor" else "", direct_ig=direct)
+    except meta.MetaError as exc:
+        raise HTTPException(502, f"Meta رفضت الطلب: {exc}. تقدر ترفع سكرين شوت بدلها")
+    if not rows:
+        raise HTTPException(404, "مفيش بوستات ظاهرة على الحساب ده")
+    designs.add_refs(db, brand, body.kind, rows)
+    return brand_out(brand)
+
+
+@router.post("/brands/{brand_id}/style/study")
+def study_style(brand_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    brand = get_brand(brand_id, user, db)
+    return job_out(enqueue(db, user.company_id, "style_study", {"brand_id": brand.id}))

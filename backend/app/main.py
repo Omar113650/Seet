@@ -19,6 +19,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    if get_settings().insecure_secret:
+        logging.getLogger("seet").error("JWT_SECRET is not set: anyone can forge a login. Set it before real users sign in.")
     stop = None
     from .jobs import is_serverless
 

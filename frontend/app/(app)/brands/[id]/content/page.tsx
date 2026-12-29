@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBrand } from "@/components/BrandFrame";
+import { PostCanvas } from "@/components/DesignPicker";
 import PostCard from "@/components/PostCard";
+import StyleKit from "@/components/StyleKit";
+import { CloseIcon, SparkIcon } from "@/components/UiIcons";
 import { api, waitJob } from "@/lib/api";
-import { MARKETS, MONTHS } from "@/lib/catalog";
+import { FORMAT_LABEL, MONTHS } from "@/lib/catalog";
 import type { Job, Post } from "@/lib/types";
 
 type Ym = { y: number; m: number };
@@ -30,8 +33,14 @@ const QUICK = [
   "وريني حالة البوستات المجدولة والمنشورة",
 ];
 
+type Stage = "review" | "ready" | "live";
+const stageOf = (p: Post): Stage => (p.status === "published" ? "live" : p.status === "failed" ? "review" : p.approved || p.status !== "draft" ? "ready" : "review");
+const FILTERS: ["all" | Stage, string][] = [["all", "الكل"], ["review", "محتاج مراجعة"], ["ready", "معتمد ومجدول"], ["live", "منشور"]];
+const tagOf = (p: Post): [string, string] => (p.status === "failed" ? ["فشل النشر", "bad"] : p.status === "published" ? ["منشور", "ok"]
+  : p.status === "scheduled" || p.status === "publishing" ? ["مجدول", "info"] : p.approved ? ["معتمد", "ok"] : ["محتاج مراجعة", "warn"]);
+
 export default function ContentPage() {
-  const { brand } = useBrand();
+  const { brand, setBrand } = useBrand();
   const [months, setMonths] = useState<Ym[]>(() => nextMonths());
   const [sel, setSel] = useState<Ym>(() => { const m = nextMonths(); return m[0]; });
   const k = key(sel);
@@ -42,6 +51,9 @@ export default function ContentPage() {
   const [busy, setBusy] = useState(false);
   const [command, setCommand] = useState("");
   const [agentMsg, setAgentMsg] = useState("");
+  const [filter, setFilter] = useState<"all" | Stage>("all");
+  const [picked, setPicked] = useState("");
+  const [open, setOpen] = useState(false); // the review opens as its own screen on a phone
 
   const load = useCallback(async () => {
     setPosts(await api<Post[]>(`/api/brands/${brand.id}/posts?month=${k}`));
@@ -83,56 +95,64 @@ export default function ContentPage() {
     }
   });
 
-  const approved = posts.filter((p) => p.approved).length;
+  const shown = posts.filter((p) => filter === "all" || stageOf(p) === filter);
+  const current = shown.find((p) => p.id === picked) || shown[0];
+  const waiting = posts.filter((p) => stageOf(p) === "review").length;
   return (
     <>
-      <section className="panel agent">
+      <header className="board-head">
         <div>
-          <p className="eyebrow">المنسّق · Coordinator Agent</p>
-          <h2>اطلب بالعربي، والمنسّق يوزّع الشغل على الـ 10 وكلاء</h2>
-          <p className="muted">
-            بيجهّز البوستات ويجدولها، أو يشغّل رادار التريند، أو يفحص المسودات بحارس الجودة، أو يطلع التقرير الشهري — مع احترام ميزانية الـ AI.
-          </p>
+          <h1>المحتوى</h1>
+          <p>{posts.length ? (waiting ? `${waiting} بوست مستني موافقتك` : "كل البوستات اتراجعت") : "لسه مفيش بوستات في الشهر ده"}</p>
         </div>
-        <div className="quick">{QUICK.map((q) => <button key={q} type="button" className="chip" disabled={busy} onClick={() => { setCommand(q); runAgent(q); }}>{q}</button>)}</div>
-        <form className="row" onSubmit={(e) => { e.preventDefault(); if (command.trim().length > 2) runAgent(command); }}>
-          <input type="text" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="مثلاً: جهزلي 5 بوستات عن عروض الشهر وانشرهم كل يوم الساعة 8 مساءً" style={{ flex: 1 }} aria-label="أمر للمنسّق" />
-          <button className="btn primary" type="submit" disabled={busy || command.trim().length < 3}>نفّذ</button>
-        </form>
-        {agentMsg && <p className="note" style={{ whiteSpace: "pre-wrap" }}>{agentMsg}</p>}
-      </section>
+        <select aria-label="الشهر" value={k} onChange={(e) => { const [y, m] = e.target.value.split("-").map(Number); setSel({ y, m }); }}>
+          {months.map((o) => <option key={key(o)} value={key(o)}>{MONTHS[o.m - 1]} {o.y}</option>)}
+        </select>
+        <button className={`btn ${posts.length ? "" : "primary"}`} type="button" disabled={busy} onClick={generate}>{posts.length ? "خطة جديدة" : "جهّز خطة الشهر"}</button>
+      </header>
 
-      <section className="panel">
-        <div>
-          <h2>كالندر الشهر</h2>
-          <p className="muted">بوستات باللهجة المختارة، موزعة على محاور المحتوى ومناسبات الشهر في {MARKETS[brand.brief.market]?.label || "السوق"}. تقدر تفحص أي بوست بحارس الجودة قبل الاعتماد.</p>
-        </div>
-        <div className="row">
-          <label className="f" style={{ minWidth: 180 }}>الشهر
-            <select value={k} onChange={(e) => { const [y, m] = e.target.value.split("-").map(Number); setSel({ y, m }); }}>
-              {months.map((o) => <option key={key(o)} value={key(o)}>{MONTHS[o.m - 1]} {o.y}</option>)}
-            </select>
-          </label>
-          <div className="spacer" />
-          {missingPhotos > 0 && <button className="btn" type="button" disabled={busy} onClick={photos}>صور بالـ AI لكل البوستات ({missingPhotos})</button>}
-          <button className="btn primary" type="button" disabled={busy} onClick={generate}>{posts.length ? "ولّد خطة جديدة" : "ولّد خطة الشهر"}</button>
-        </div>
-        <div className="row small">
-          {occasions.length ? occasions.map((o) => <span key={o.title} className="tag gold">{o.day} {MONTHS[sel.m - 1]} · {o.title}</span>)
-            : <span className="muted">مفيش مناسبات كبيرة الشهر ده.</span>}
-        </div>
-        {(status || error) && <p className={`status ${error ? "err" : ""}`} aria-live="polite">{error || status}</p>}
-      </section>
+      <form className="askbar" onSubmit={(e) => { e.preventDefault(); if (command.trim().length > 2) runAgent(command); }}>
+        <SparkIcon size={20} />
+        <input type="text" list="asks" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="اطلب اللي محتاجه، مثلاً: 5 بوستات عن عروض الشهر" aria-label="اطلب من صيت" />
+        <datalist id="asks">{QUICK.map((q) => <option key={q} value={q} />)}</datalist>
+        <button className="btn ink" type="submit" disabled={busy || command.trim().length < 3}>نفّذ</button>
+      </form>
+      {(status || error) && <p className={`status ${error ? "err" : ""}`} aria-live="polite">{error || status}</p>}
+      {agentMsg && <p className="note" style={{ whiteSpace: "pre-wrap" }}>{agentMsg}</p>}
 
       {posts.length > 0 && (
         <>
-          <p className="muted">{posts.length} بوست · {approved} معتمد. راجع بحارس الجودة، وارفع صور منتجك الحقيقية، واعتمد الجاهز.</p>
-          <div className="grid3">
-            {posts.map((p) => <PostCard key={p.id} post={p} dna={brand.dna!} onChange={(np) => setPosts((ps) => ps.map((x) => (x.id === np.id ? np : x)))} />)}
+          <div className="board-head">
+            <div className="filters" role="group" aria-label="تصفية البوستات">
+              {FILTERS.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} {id === "all" ? posts.length : posts.filter((p) => stageOf(p) === id).length}</button>
+              ))}
+            </div>
+            {missingPhotos > 0 && <button className="btn sm" type="button" disabled={busy} onClick={photos}>صور لـ {missingPhotos} بوست ناقصهم</button>}
           </div>
-          <div className="row"><Link className="btn primary" href={`/brands/${brand.id}/publish`}>كمّل للنشر والجدولة</Link></div>
+          {!shown.length && <p className="muted">مفيش بوستات هنا دلوقتي.</p>}
+          {current && (
+            <div className="board">
+              <div className="tiles">
+                {shown.map((p) => (
+                  <button key={p.id} type="button" className="tile" aria-pressed={p.id === current.id} onClick={() => { setPicked(p.id); setOpen(true); }}>
+                    <span className="tile-pic"><PostCanvas post={p} dna={brand.dna!} /></span>
+                    <span className="tile-meta"><span>{p.day} {MONTHS[sel.m - 1]}</span><span>{FORMAT_LABEL[p.format] || p.format}</span></span>
+                    <span className={`tag ${tagOf(p)[1]}`}>{tagOf(p)[0]}</span>
+                  </button>
+                ))}
+              </div>
+              <aside className={`review ${open ? "open" : ""}`} aria-label="مراجعة البوست">
+                <button type="button" className="btn sm review-close" style={{ marginBottom: 8 }} onClick={() => setOpen(false)}><CloseIcon size={16} />رجوع للمحتوى</button>
+                <PostCard key={current.id} post={current} dna={brand.dna} onChange={(np) => setPosts((ps) => ps.map((x) => (x.id === np.id ? np : x)))} />
+              </aside>
+            </div>
+          )}
         </>
       )}
+
+      {occasions.length > 0 && <p className="small muted" style={{ margin: 0 }}>مناسبات الشهر: {occasions.map((o) => `${o.title} (${o.day} ${MONTHS[sel.m - 1]})`).join("، ")}</p>}
+      <StyleKit brand={brand} onBrand={setBrand} />
     </>
   );
 }
