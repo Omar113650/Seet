@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Brand, Post, SocialAccount
 from . import discovery as disc
-from . import templates, verticals
+from . import designs, templates, verticals
 from . import mock, prompts, timing
 from .catalog import AD_PLATFORMS, FONTS_AR, FONTS_EN, ICONS, LAYOUTS, MARKETS, PALETTE_ROLES, POST_FORMATS
 from .llm import AIError, complete_json
@@ -279,7 +279,8 @@ def generate_dna(db: Session, brand: Brand) -> dict:
     dna = normalize_dna(data, (brief.get("name") or "").strip())
     if (brand.strategy or {}).get("content_pillars"):  # the agreed strategy wins over the identity's guess
         dna["pillars"] = [{"name": p["name"], "share": p["share"]} for p in brand.strategy["content_pillars"]]
-    brand.dna = dna
+    old = brand.dna or {}  # the client's own logo survives a new identity
+    brand.dna = {**dna, **{k: old[k] for k in ("logo_url", "mark_url") if old.get(k)}}
     brand.name = dna["names"][0]["ar"]
     db.commit()
     return dna
@@ -330,6 +331,7 @@ def generate_calendar(db: Session, brand: Brand, year: int, month: int, count: i
     db.execute(delete(Post).where(Post.brand_id == brand.id, Post.month == key, Post.status == "draft"))
     posts = [Post(company_id=brand.company_id, brand_id=brand.id, month=key, **p)
              for p in sorted(cleaned, key=lambda p: p["day"])]
+    designs.dress(brand, posts)
     db.add_all(posts)
     db.commit()
     return posts

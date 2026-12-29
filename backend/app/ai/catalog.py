@@ -3,9 +3,9 @@
 The frontend draws logos and posts from these keys (frontend/lib/catalog.ts must list the same values).
 """
 
-from .templates import TEMPLATES
+from .templates import CUT_DESIGNS, TEMPLATES
 
-FONTS_AR = ["Reem Kufi", "Cairo", "Tajawal", "El Messiri", "Lalezar", "Amiri", "Changa", "Almarai", "Aref Ruqaa", "Rakkas"]
+FONTS_AR = ["Alexandria", "Reem Kufi", "Cairo", "Tajawal", "El Messiri", "Lalezar", "Amiri", "Changa", "Almarai", "Aref Ruqaa", "Rakkas"]
 FONTS_EN = ["DM Sans", "Playfair Display", "Montserrat", "Cormorant Garamond"]
 ICONS = ["cup", "star8", "arch", "leaf", "drop", "crescent", "spark", "hex", "bag", "chat", "bolt", "sun", "book", "heart"]
 STYLES = ["عصري", "فاخر", "شبابي", "بسيط", "تراثي", "تقني"]
@@ -28,6 +28,7 @@ MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو",
 
 # Post design layouts drawn by frontend/lib/render.ts and templates.ts. Photo layouts need a background image.
 LAYOUTS = [*TEMPLATES, "photo_overlay", "photo_split", "bold", "offer", "minimal", "quote"]
+ALL_LAYOUTS = [*LAYOUTS, *CUT_DESIGNS]  # the product designs are chosen by code, so they stay out of the AI's menu
 PHOTO_LAYOUTS = {"photo_overlay", "photo_split", *(k for k, v in TEMPLATES.items() if v["photo"])}
 TIMEZONES = {"Asia/Riyadh": "توقيت السعودية", "Africa/Cairo": "توقيت مصر", "Asia/Dubai": "توقيت الإمارات"}
 DEFAULT_TZ = {"SA": "Asia/Riyadh", "EG": "Africa/Cairo", "AE": "Asia/Dubai"}

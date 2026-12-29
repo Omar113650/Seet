@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const FONTS =
-  "https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700" +
+  "https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700" +
   "&family=Cairo:wght@400;500;600;700;800;900&family=Montserrat:wght@400;500;600;700;800" +
   "&family=Changa:wght@500;600;700;800&family=Readex+Pro:wght@400;500;600;700" +
   "&family=Reem+Kufi:wght@400;700&family=Tajawal:wght@400;700;900&family=El+Messiri:wght@400;700" +

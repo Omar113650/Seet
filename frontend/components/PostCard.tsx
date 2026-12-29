@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, waitJob } from "@/lib/api";
-import { FORMAT_LABEL, LAYOUTS, MONTHS, PLATFORMS, STATUS_LABEL } from "@/lib/catalog";
+import { CAR_LAYOUTS, FORMAT_LABEL, LAYOUTS, MONTHS, PLATFORMS, STATUS_LABEL } from "@/lib/catalog";
 import { canvasBlob, downloadCanvas, drawPost, nameOf } from "@/lib/render";
 import DesignPicker from "./DesignPicker";
 import ReelEditor from "./ReelEditor";
@@ -221,7 +221,10 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
           <div className="row" style={{ gap: 6 }}>
             <label className="f" style={{ flex: 1, minWidth: 140 }}>شكل التصميم
               <select value={post.design?.layout || "bold"} onChange={(e) => patch({ layout: e.target.value })}>
-                {Object.entries(LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {(post.design?.cuts || post.design?.layout?.startsWith("car_")) ? (
+                  <><optgroup label="بصورة منتجك">{Object.entries(CAR_LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</optgroup>
+                    <optgroup label="بصورة خلفية أو كلام">{Object.entries(LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</optgroup></>
+                ) : Object.entries(LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </label>
             <div className="f"><span>صورة الخلفية</span>
