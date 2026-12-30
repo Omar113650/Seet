@@ -45,7 +45,7 @@ docker compose up --build
 # Backend
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-full.txt
 cp .env.example .env
 uvicorn app.main:app --reload --port 8000     # الـ worker شغال جوه الـ API (EMBEDDED_WORKER=true)
 
