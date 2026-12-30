@@ -1,10 +1,11 @@
 // Design packs by business type. Each pack loads the post's pictures once, then hands them to the chosen design.
 import { ensureFont, loadImage, nameOf, palette, type PostLike } from "../render";
 import type { Dna, PostDesign } from "../types";
+import { PRODUCTS } from "./products";
 import { CARS } from "./cars";
 import { toCut, UI, type Art, type Cut, type Design } from "./kit";
 
-export const DESIGNS: Record<string, Design> = { ...CARS };
+export const DESIGNS: Record<string, Design> = { ...CARS, ...PRODUCTS };
 export const RATIOS: Record<string, number> = { "1:1": 1080, "4:5": 1350, "9:16": 1920 };
 
 const cutCache = new Map<string, Cut | null>();

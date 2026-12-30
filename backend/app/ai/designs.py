@@ -27,7 +27,8 @@ AI_TELLS = ("plastic or waxy skin, extra or fused fingers, melted objects, warpe
 
 def _norm(text: str) -> str:
     """Compares Arabic the way a reader does: ignores diacritics, punctuation and spacing, keeps every letter."""
-    return re.sub(r"[^\w%]+", "", TASHKEEL.sub("", str(text or "")))
+    text = str(text or "").translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٪", "0123456789%"))
+    return re.sub(r"[^\w%]+", "", TASHKEEL.sub("", text))
 
 
 def refs_of(brand: Brand, kind: str | None = None) -> list[dict]:
@@ -37,7 +38,9 @@ def refs_of(brand: Brand, kind: str | None = None) -> list[dict]:
 
 def _product_photos(brand: Brand, post: Post) -> list[str]:
     own = [post.bg_url] if post.bg_url and (post.design or {}).get("bg_source") == "upload" else []
-    return [*own, *[r["url"] for r in refs_of(brand, "product")]][:3]
+    if own:
+        return own
+    return images.product_refs(brand, f"{post.headline} {post.caption}")
 
 
 def ai_design_prompt(brand: Brand, post: Post, take: int, has_photo: bool) -> str:
@@ -56,8 +59,8 @@ def ai_design_prompt(brand: Brand, post: Post, take: int, has_photo: bool) -> st
              "proportions. You may change only the light, background and crop." if has_photo else
              f"Hero image: {d.get('visual_prompt') or post.headline}.")
     return (f"A finished social media advert designed by a senior Arabic art director for a real client. {brief.get('idea', '')[:300]}\n"
-            f"Composition idea: {idea}. {photo}\nPhotography: {templates.pack(brief.get('vertical'))['photo']}.\n"
-            f"Brand colours only: {pal}. {('Style: ' + prof.get('summary', '')) if prof else ''}\n"
+            f"Composition idea: {idea}. {photo} Keep all copy inside the central 84% width and 70% height.\nPhotography: {templates.pack(brief.get('vertical'))['photo']}.\n"
+            f"Use {pal} for graphic elements only. Preserve real skin and product colours. {('Style: ' + prof.get('summary', '')) if prof else ''}\n"
             "Typography: confident modern Arabic lettering, right to left, correctly joined letters, large size contrast between the headline and "
             "the small line, aligned to one clear margin. Print these exact Arabic texts, letter for letter, and no other text at all:\n"
             + "\n".join(texts)
@@ -72,7 +75,7 @@ def review(db: Session, brand: Brand, post: Post, image: bytes, mode: str) -> di
     prompt = f"""You are a strict art director at a top Cairo agency. Look at this {'finished advert' if has_text else 'photo that will sit behind Arabic type'} for "{brand.name}" ({(brand.brief or {}).get('idea', '')[:200]}).
 Judge only what you see. Would a client believe that a senior human team made it? Look hard for these giveaways: {AI_TELLS}.
 Also judge composition, hierarchy, readability on a phone, cropping of the subject, and whether it matches: "{post.headline}".
-Reply with ONLY one JSON object: {{"score":0-100,"looks_generated":true|false,"text_read":"every Arabic word you can read in the image, exactly as printed, or empty","notes":["up to 3 short Egyptian Arabic notes on what to fix"]}}"""
+Reply with ONLY one JSON object: {{"score":0-100,"looks_generated":true|false,"text_read":"transcribe all visible words, prices and symbols exactly, including small print, or empty","notes":["up to 3 short Egyptian Arabic notes on what to fix"]}}"""
     try:
         data = vision_json(db, prompt, [image], company_id=brand.company_id, brand_id=brand.id, feature="design_review")
     except AIError as exc:
@@ -84,10 +87,17 @@ Reply with ONLY one JSON object: {{"score":0-100,"looks_generated":true|false,"t
         score = max(0, min(100, int(data.get("score"))))
     except (TypeError, ValueError):
         return {"score": None, "verdict": "unchecked", "notes": []}
-    notes = [str(n).strip()[:200] for n in (data.get("notes") or [])[:3] if str(n).strip()]
+    notes = [str(n).strip()[:200] for n in data["notes"][:3] if str(n).strip()] if isinstance(data.get("notes"), list) else []
     if data.get("looks_generated") is True:
         score = min(score, 55)
-    if mode == "ai" and _norm(post.headline) not in _norm(data.get("text_read")):
+    if mode == "ai":
+        printed = _norm(data.get("text_read"))
+        for field, label in (("badge", "العرض"), ("subheadline", "السطر الفرعي")):
+            expected = _norm((post.design or {}).get(field))
+            if expected and expected not in printed:
+                score = min(score, 30)
+                notes.insert(0, f"{label} ناقص أو مكتوب غلط")
+    if mode in ("ai", "render") and _norm(post.headline) not in _norm(data.get("text_read")):
         score = min(score, 30)
         notes.insert(0, "العنوان مكتوب غلط جوه الصورة")
     return {"score": score, "verdict": "pass" if score >= 78 else "warn" if score >= 60 else "fail", "notes": notes}
@@ -112,23 +122,43 @@ def dress(brand: Brand, posts: list[Post]) -> None:
     used: list[str] = []
     for i, post in enumerate(p for p in posts if p.format in ("post", "story")):
         keys, cuts = _facing(brand, post, used, i)
+        if keys and keys[0] in templates.PRODUCT_LAYOUTS:
+            # Break up a long series of product shots with editorial or text-led posts.
+            if len(used) >= 3 and all(k in templates.PRODUCT_LAYOUTS for k in used[-3:]):
+                keys = []
         if not keys:
+            d = post.design or {}
+            layout = d.get("layout")
+            order = templates.ranked((brand.brief or {}).get("vertical"), brand.style, used[-3:],
+                                     has_badge=bool(d.get("badge")), facts=len(d.get("facts") or []))
+            if layout not in order or layout in used[-2:] or (layout == "spec" and len(d.get("facts") or []) < 2):
+                layout = order[0]
+            post.design = {**d, "layout": layout}
+            used.append(layout)
             continue
-        used = [*used, keys[0]] if keys[0] not in used else [keys[0]]
-        post.design = {**(post.design or {}), "layout": keys[0], "cuts": templates.cuts_for(keys[0], cuts), "ratio": "4:5"}
+        if keys[0] in templates.PRODUCT_LAYOUTS:
+            used = [*used[-2:], keys[0]]
+        else:
+            used = [*used, keys[0]] if keys[0] not in used else [keys[0]]
+        post.design = {**(post.design or {}), "layout": keys[0], "cuts": templates.cuts_for(keys[0], cuts), "ratio": "9:16" if post.format == "story" else "4:5"}
 
 
 def _template_options(db: Session, brand: Brand, post: Post, count: int | None) -> list[dict]:
     d = post.design or {}
     keys, cuts = _facing(brand, post, [v.get("layout") for v in d.get("variants") or []], post.day)
-    if post.format in ("post", "story") and len(keys) >= 3:  # drawn by the browser from the client's own product: free and instant
-        return [{"id": uuid.uuid4().hex[:8], "mode": "template", "layout": k, "cuts": templates.cuts_for(k, cuts), "ratio": "4:5", "bg_url": None,
+    # The owner can browse photo alternatives after seeing the three cut-out compositions.
+    previous = {v.get("layout") for v in d.get("variants") or []}
+    if post.format in ("post", "story") and len(keys) >= 3 and not set(keys).issubset(previous):  # drawn by the browser from the client's own product: free and instant
+        return [{"id": uuid.uuid4().hex[:8], "mode": "template", "layout": k, "cuts": templates.cuts_for(k, cuts), "ratio": "9:16" if post.format == "story" else "4:5", "bg_url": None,
                  "credit": None, "image_url": None, "score": None, "verdict": "unchecked", "notes": []} for k in keys[: count or 8]]
-    order = templates.ranked((brand.brief or {}).get("vertical"), brand.style, _recent_layouts(db, post),
+    order = templates.ranked((brand.brief or {}).get("vertical"), brand.style,
+                             [v.get("layout") for v in d.get("variants") or [] if v.get("layout")] or _recent_layouts(db, post),
                              has_badge=bool(d.get("badge")), facts=len(d.get("facts") or []))[: min(count or 3, 9)]
     products, bg, credit = _product_photos(brand, post), post.bg_url, d.get("photo_credit")
+    if products and not bg:
+        bg = products[0]
     if not bg and any(templates.TEMPLATES[t]["photo"] for t in order):
-        shot = f"{d.get('visual_prompt') or post.headline}. {templates.pack((brand.brief or {}).get('vertical'))['photo']}. Avoid: {AI_TELLS}. No text, no logos."
+        shot = images.build_prompt(post, brand, layout=next(t for t in order if templates.TEMPLATES[t]["photo"]))
         for source in ("ai", "stock"):
             try:
                 bg, credit = images.make_photo(db, brand, prompt=shot, query=images.stock_query(post, brand), size=images._size(post),
@@ -138,15 +168,18 @@ def _template_options(db: Session, brand: Brand, post: Post, count: int | None) 
                 if exc.code == "budget_exceeded":
                     raise
         if not bg:  # no photo provider: offer the typographic templates instead of failing
-            order = [t for t in order if not templates.TEMPLATES[t]["photo"]] or ["typewall"]
-    checked = review(db, brand, post, load_bytes(bg), "photo") if bg else None
+            order = [t for t in templates.ranked((brand.brief or {}).get("vertical"), brand.style,
+                                                  has_badge=bool(d.get("badge"))) if not templates.TEMPLATES[t]["photo"]][:count or 3]
+    checked = review(db, brand, post, load_bytes(bg), "photo") if bg and vision_ready() else None
+    if checked and checked["verdict"] == "fail" and not any(not templates.TEMPLATES[t]["photo"] for t in order):
+        order = ["dispatch", *order[:-1]]
     return [{"id": uuid.uuid4().hex[:8], "mode": "template", "layout": t, "bg_url": bg if templates.TEMPLATES[t]["photo"] else None,
              "credit": credit if templates.TEMPLATES[t]["photo"] else None, "image_url": None,
              **(checked if checked and templates.TEMPLATES[t]["photo"] else {"score": None, "verdict": "unchecked", "notes": []})} for t in order]
 
 
 def _ai_options(db: Session, brand: Brand, post: Post, count: int) -> list[dict]:
-    products, out, failed = _product_photos(brand, post), [], 0
+    products, out = _product_photos(brand, post), []
     for take in range(count + 1):  # one spare take, because misspelled ones are dropped
         if len(out) >= count:
             break
@@ -154,7 +187,6 @@ def _ai_options(db: Session, brand: Brand, post: Post, count: int) -> list[dict]
                                    source="ai", refs=products, final=True)
         result = review(db, brand, post, load_bytes(url), "ai")
         if result["verdict"] == "fail":
-            failed += 1
             continue
         out.append({"id": uuid.uuid4().hex[:8], "mode": "ai", "layout": None, "bg_url": None, "image_url": url, **result})
     if not out:
@@ -167,6 +199,10 @@ def generate(db: Session, brand: Brand, post: Post, mode: str = "both", count: i
     if not brand.dna:
         raise AIError("no_dna", "ولّد هوية البراند الأول")
     options, warnings = [], []
+    if images.get_settings().free_ai_only and mode in ("ai", "both"):
+        # Free generators supply photography. Arabic copy stays editable on canvas.
+        mode = "template"
+        warnings.append("الوضع المجاني بيستخدم صور منتجك أو خلفية مع كتابة عربية قابلة للتعديل.")
     for name, fn, n in (("template", _template_options, count), ("ai", _ai_options, 2)):
         if mode not in ("both", name):
             continue
@@ -181,6 +217,8 @@ def generate(db: Session, brand: Brand, post: Post, mode: str = "both", count: i
             warnings.append(exc.message)
     if not options:
         raise AIError("image_failed", " | ".join(warnings) or "مفيش تصميمات طلعت")
+    if images.get_settings().free_ai_only and not any(v.get("bg_url") or v.get("cuts") for v in options):
+        warnings.append("دي تصميمات نصية. للصور ارفع صورة أو تأكد من مفاتيح Cloudflare وPixabay والحصة المتاحة.")
     options.sort(key=lambda o: -(o["score"] if o["score"] is not None else 70))
     post.design = {**(post.design or {}), "variants": options}
     db.commit()
@@ -211,7 +249,7 @@ def choose(db: Session, post: Post, variant_id: str) -> Post:
             if v.get("credit"):
                 d["photo_credit"] = v["credit"]
     post.design = d
-    post.image_url, post.approved = None, False
+    post.image_url, post.approved, post.quality_review = None, False, None
     db.commit()
     return post
 
@@ -219,7 +257,7 @@ def choose(db: Session, post: Post, variant_id: str) -> Post:
 def study(db: Session, brand: Brand) -> dict:
     """Looks at the brand's own posts and competitors' posts, and writes the brand's style guide with a point of difference."""
     if not vision_ready():
-        raise AIError("no_vision", "تحليل الصور محتاج GEMINI_API_KEY أو OPENAI_API_KEY")
+        raise AIError("no_vision", "تحليل الصور محتاج GROQ_API_KEY في الوضع المجاني أو موديل رؤية متصل")
     picked = [*refs_of(brand, "own")[:5], *refs_of(brand, "competitor")[:9]]
     if len(picked) < 3:
         raise AIError("no_refs", "ضيف 3 بوستات على الأقل للبراند أو المنافسين")

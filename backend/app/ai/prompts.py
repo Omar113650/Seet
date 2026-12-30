@@ -5,7 +5,7 @@ import json
 from .templates import TEMPLATES
 from .catalog import DIALECTS, FONTS_AR, FONTS_EN, ICONS, LAYOUTS, MARKETS, MONTHS_AR
 
-PROMPT_VERSION = "2026-12-a"
+PROMPT_VERSION = "2026-12-b"
 
 
 DIALECT_STYLE = {
@@ -15,6 +15,11 @@ DIALECT_STYLE = {
              "Never use Modern Standard words like ماذا، هل، لماذا، حالياً، لديك، الذي.",
     "msa": "simple, warm Modern Standard Arabic.",
 }
+
+
+COPY_RULES = """Choose one actual customer situation and an observable detail from the brief. If the copy could fit a competitor by
+swapping the name, rewrite it. Read it aloud in the local dialect. Remove slogans like تجربة فريدة, مش مجرد, جودة لا تضاهى,
+and generic urgency. Give one useful next step. No fabricated testimonials, discounts, deadlines, guarantees or results."""
 
 
 def dialect_rule(dialect: str) -> str:
@@ -68,7 +73,9 @@ POST_FIELDS = f"""{{"time":"HH:MM","format":"post|reel|story","pillar":"one of t
 
 LAYOUT_MENU = "\n".join(f'  "{k}": {v["use"]}' for k, v in TEMPLATES.items())
 
-DESIGN_RULES = f"""Work like a senior social media designer and art director:
+DESIGN_RULES = f"""{COPY_RULES}
+- Vary the creative angle across the batch: decision, demonstration, customer question, behind the scenes.
+  Each post must have a different opening and shot, including after a format change. Leave the badge empty by default.
 - The headline is a hook, not a sentence. Put the price, number or benefit in it when there is one.
 - layout: follow the design playbook's order for this brand and never use the same layout twice in a row. Choose by what the post has:
 {LAYOUT_MENU}
@@ -88,7 +95,7 @@ Business: {brief.get("idea", "")}
 Brand DNA: {json.dumps(_brand_summary(dna), ensure_ascii=False)}
 Market: {MARKETS.get(brief.get("market"), MARKETS["EG"])["label"]}. Write every Arabic text in this dialect: {DIALECTS.get(brief.get("dialect"), DIALECTS["msa"])}.
 Occasions this month in this market (use the relevant ones on their dates; never invent public holidays): {occ}
-{_ctx(context)}Mix formats: about 7 "post", 3 "reel", 2 "story". Spread posts across the month. Follow the pillar shares. Be specific to this business, not generic.
+{_ctx(context)}Mix formats: roughly 60% post, 25% reel, 15% story within the requested total. Spread posts across the month. Follow the pillar shares. Be specific to this business, not generic.
 {DESIGN_RULES}
 Each item: {{"day":integer, ...}} with these fields: {POST_FIELDS}
 Reply with ONLY a JSON array of {count} such objects sorted by day."""
@@ -123,6 +130,7 @@ Use "status" when asking what is scheduled or published. Use "trends" when askin
 def rewrite_post(brief: dict, dna: dict, post: dict, instruction: str) -> str:
     s = _brand_summary(dna)
     return f"""Rewrite this social media post for the Arabic brand "{s["name"].get("ar", "")}". Dialect: {DIALECTS.get(brief.get("dialect"), DIALECTS["msa"])}. Brand tone: {s["tone"]}. Do: {"; ".join(s["do"] or [])}. Don't: {"; ".join(s["dont"] or [])}.
+{COPY_RULES}
 User instruction: {instruction or "make it more engaging while keeping the meaning"}.
 Current post: {json.dumps(post, ensure_ascii=False)}
 Reply with ONLY a JSON object: {{"headline":"Arabic, max 6 words, shown on the design","caption":"2-4 short lines","hashtags":["#..."],"cta":"short Arabic call to action"}}"""
@@ -134,6 +142,8 @@ def ads_plan(brief: dict, dna: dict, objective: str, budget: float, currency: st
 Business: {brief.get("idea", "")}
 Brand: {s["name"].get("ar", "")}; positioning: {s["positioning"]}; audience: {s["audience"]}; tone: {s["tone"]}
 Market: {MARKETS.get(brief.get("market"), MARKETS["EG"])["label"]}. Write Arabic text in this dialect: {DIALECTS.get(brief.get("dialect"), DIALECTS["msa"])}.
+{COPY_RULES}
+Use a different angle in each ad: decision barrier, concrete demonstration, practical use case. Match the CTA to the objective.
 Objective: {objective}. Total budget: {budget} {currency} over {days} days. Platforms allowed: {", ".join(platforms)}.
 {_ctx(context)}Reply with ONLY a JSON object: {{"audience":{{"age":"e.g. 18-30","gender":"Arabic","locations":["Arabic city or area names"],"interests":["4-6 Arabic interests"]}},"split":[{{"platform":"one of the allowed platforms","pct":number,"why":"one short Arabic sentence"}}],"ads":[{{"platform":"","headline":"Arabic, max 6 words","primary_text":"Arabic, 1-2 sentences","cta":"short Arabic button text"}}],"kpis":["3-4 Arabic metrics to watch for this objective"],"tips":["3 short practical Arabic tips"]}}
 Rules: split covers only allowed platforms and pct sums to 100; exactly 3 ads; do not predict reach, clicks or sales numbers."""
@@ -182,8 +192,9 @@ Rules: 2 or 3 personas; 2 to 4 channels ranked by priority; exactly 4 content pi
 (الشهر الأول, الشهر التاني, الشهر التالت); budget.monthly_total must respect the client's stated ad budget."""
 
 
-def reel_script(brief: dict, dna: dict, post: dict, dialect: str, context: str = "", scenes: int = 4, montage: bool = False) -> str:
+def reel_script(brief: dict, dna: dict, post: dict, dialect: str, context: str = "", scenes: int = 4, montage: bool = False, seconds: int = 30) -> str:
     s = _brand_summary(dna)
+    words = max(4, round((seconds - 3) / scenes * 2.1) - 1)
     footage = ("Each scene is shown with a real stock VIDEO clip, so photo_query must describe a short moving shot that stock libraries have "
                "(people, hands, products, places in motion), in 2-4 plain English words." if montage else
                "Each scene is shown with one photo.")
@@ -194,12 +205,15 @@ The voice-over is read aloud by a text-to-speech voice. Write the spoken lines a
 Short and natural, with no emojis, hashtags, symbols or English words (write numbers as words if they are short).
 {footage}
 
-Structure: scene 1 is the hook (a question or a bold specific claim, understood in 2 seconds); the middle scenes show one benefit or proof each;
-the last scene is the offer or the reason to act now. On-screen text is short and big; the voice says more than the screen.
+{COPY_RULES}
+Target {seconds} seconds including a three-second outro. Start on an action or a concrete question in the first two seconds.
+Show how something works, then resolve the opening question. Save the CTA for the outro. Give every scene a different action
+and a unique stock search. Alternate establishing shot, close detail and result. Match location, light and subject throughout.
+Use the title for the idea and the voice for evidence. Avoid repeating the voice in the title or the supporting line.
 Reply with ONLY one JSON object:
-{{"title":"short Arabic title for this reel","scenes":[{{"text":"Arabic on-screen text, max 6 words","sub":"optional Arabic line, max 8 words, or empty","voice":"spoken line in the dialect, 6-16 words",
+{{"title":"short Arabic title for this reel","scenes":[{{"text":"Arabic on-screen text, max 6 words","sub":"optional Arabic line, max 8 words, or empty","voice":"spoken line in the dialect, at most {words} words",
 "photo_query":"2-4 English keywords for stock footage of this scene","visual_prompt":"English photo description for an AI image, photorealistic, no text"}}],
-"outro_voice":"short spoken call to action in the dialect, max 8 words","caption":"2-3 short lines in the dialect for the post caption",
+"outro_voice":"short spoken call to action in the dialect, max 4 words","caption":"2-3 short lines in the dialect for the post caption",
 "hashtags":["3-5 hashtags"],"cta":"short Arabic call to action"}}
 Rules: exactly {scenes} scenes. Never invent prices, discounts, numbers or guarantees that are not in the post or the business facts above."""
 
@@ -214,6 +228,7 @@ Business: {brief.get("idea", "")}. Tone: {s["tone"]}. Don't: {"; ".join(s["dont"
 {_ctx(context)}Target length: {seconds} seconds spoken. Write it in {dialect_rule(dialect)}
 {task}
 
+{COPY_RULES}
 Rules: the first line is a hook that stops the scroll in 2 seconds (a question, a surprising fact the owner gave, or a common mistake);
 one idea per line, each line 4-12 words, easy to say in one breath; no emojis or symbols; never invent prices, numbers or guarantees
 that are not in the facts above; end with one clear call to action.

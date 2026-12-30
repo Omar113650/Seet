@@ -133,12 +133,17 @@ def patch_post(post_id: str, body: PostPatch, user: User = Depends(current_user)
                 cuts = pick_cuts(brand.style, f"{post.headline} {post.caption}", post.day)
                 if not cuts:
                     raise HTTPException(409, "التصميم ده محتاج صورة لمنتجك. ضيفها من «ستايل البراند والمنافسين» الأول")
-                design.update(cuts=cuts_for(v, cuts), ratio="4:5")
+                design.update(cuts=cuts_for(v, cuts), ratio="9:16" if data.get("format", post.format) == "story" else "4:5")
             design[k] = v
             if k == "layout":
                 design.update(mode="template", ai_design_url=None)
     text_changed = any(k in data and data[k] != getattr(post, k) for k in ("headline",)) or any(
         design.get(k) != (post.design or {}).get(k) for k in ("subheadline", "badge"))
+    if "format" in data and data["format"] != post.format:
+        design.pop("variants", None)
+        if design.get("cuts"):
+            design["ratio"] = "9:16" if data["format"] == "story" else "4:5"
+        design = designs.drop_painted(design)
     if text_changed:  # an AI design has the old words painted into it
         design = designs.drop_painted(design)
     design_changed = design != (post.design or {}) or any(k in data for k in ("headline", "cta", "template", "format"))
@@ -149,7 +154,7 @@ def patch_post(post_id: str, body: PostPatch, user: User = Depends(current_user)
         post.image_url = None
         if "approved" not in data:
             post.approved = False
-    if any(k in data for k in ("headline", "caption", "cta")):
+    if design_changed or "caption" in data or "hashtags" in data:
         post.quality_review = None
     if post.status == "scheduled" and not post.approved:
         post.status, post.scheduled_at = "draft", None
@@ -189,6 +194,7 @@ async def upload_image(post_id: str, file: UploadFile = File(...), user: User = 
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(413, "الصورة أكبر من 8MB")
     ext = "png" if file.content_type == "image/png" else "jpg"
+    post.quality_review = None
     post.image_url = save_image(data, user.company_id, ext, file.content_type)
     db.commit()
     return post_out(post)
@@ -305,7 +311,7 @@ async def upload_background(post_id: str, file: UploadFile = File(...), user: Us
         raise HTTPException(413, "الصورة أكبر من 8MB")
     ext = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[file.content_type]
     post.bg_url = save_image(data, user.company_id, ext, file.content_type)
-    post.image_url, post.approved = None, False
+    post.image_url, post.approved, post.quality_review = None, False, None
     design = dict(post.design or {})
     design.pop("photo_credit", None)
     design.pop("variants", None)

@@ -62,7 +62,7 @@ export type Strategy = {
 };
 
 export type Layout = "photo_overlay" | "photo_split" | "bold" | "offer" | "minimal" | "quote"
-  | "poster" | "arch" | "editorial" | "spec" | "stage" | "collage" | "price" | "ticket" | "typewall" | `car_${string}`;
+  | "poster" | "arch" | "editorial" | "spec" | "stage" | "collage" | "price" | "ticket" | "typewall" | "dispatch" | "folio" | `car_${string}` | `product_${string}`;
 
 export type DesignVariant = {
   id: string; mode: "template" | "ai"; layout?: Layout; bg_url?: string | null; image_url?: string | null;
@@ -82,7 +82,7 @@ export type PostDesign = {
   facts?: { label: string; value: string; at?: [number, number] }[]; // at: where on the product the fact is, if known
   cuts?: { url: string; label?: string }[]; // product photos with the background removed, best first
   focus?: [number, number]; // the detail to magnify, as a share of the product's width and height
-  ratio?: "1:1" | "4:5";
+  ratio?: "1:1" | "4:5" | "9:16";
   mode?: "template" | "ai"; // which of the two the owner picked
   ai_design_url?: string | null;
   variants?: DesignVariant[];

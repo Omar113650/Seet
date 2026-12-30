@@ -9,6 +9,7 @@
 
 import base64
 import json
+from io import BytesIO
 import logging
 import os
 import re
@@ -17,6 +18,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 
 import httpx
+from PIL import Image, ImageOps
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -108,6 +110,8 @@ def month_spend(db: Session, company_id: str) -> float:
 
 
 def _cost(model: str, in_tok: int, out_tok: int) -> float:
+    if get_settings().free_ai_only and model.startswith("groq/"):
+        return 0.0  # assumes a Free organization; never a billing-plan check
     overrides = get_settings().price_overrides()
     if model in overrides:
         pi, po = overrides[model]
@@ -135,6 +139,8 @@ def _groq_options(model_id: str, prompt: str, max_tokens: int) -> dict:
     room = GROQ_REQUEST_TOKENS - estimate_tokens(SYSTEM_PROMPT + prompt)
     asked = min(max_tokens, 6000)  # the size limits the extra room only: a step never gets less than it asked for
     opts: dict = {"max_completion_tokens": max(asked, min(max_tokens + REASONING_HEADROOM, room))}
+    if model_id == "qwen/qwen3.8-27b":
+        opts.update(reasoning_effort="none", max_completion_tokens=asked)
     if "gpt-oss" in model_id:
         opts.update(reasoning_effort="low", include_reasoning=False)
     return opts
@@ -142,6 +148,8 @@ def _groq_options(model_id: str, prompt: str, max_tokens: int) -> dict:
 
 def _key(env_name: str, attr_name: str) -> str:
     s = get_settings()
+    if s.free_ai_only and env_name != "GROQ_API_KEY":
+        return ""
     return (os.environ.get(env_name) or getattr(s, attr_name, "") or "").strip()
 
 
@@ -219,13 +227,51 @@ def _call_gemini(api_key: str, model_id: str, prompt: str, max_tokens: int, time
     return text, in_tok, out_tok
 
 
+GROQ_VISION = "groq/qwen/qwen3.8-27b"
+FREE_MODELS = {"groq/openai/gpt-oss-120b", "groq/openai/gpt-oss-20b", GROQ_VISION}
+
+
+def _vision_inputs(images: list[bytes]) -> tuple[list[bytes], str]:
+    """Fit Groq's three-image limit. Preserve ordering and owner/competitor labels in style studies."""
+    sheets = []
+    step = (len(images) + 2) // 3
+    for pos in range(0, len(images), step):
+        batch = images[pos:pos + step]
+        cols = min(2, len(batch))
+        edge = 512 if step > 1 else 1152
+        sheet = Image.new("RGB", (cols * edge, ((len(batch) + cols - 1) // cols) * edge), "white")
+        for i, data in enumerate(batch):
+            with Image.open(BytesIO(data)) as src:
+                if src.width * src.height > 32000000:
+                    raise ValueError("الصورة كبيرة للمراجعة")
+                img = ImageOps.exif_transpose(src)
+                img.thumbnail((edge, edge))
+                if step == 1:
+                    sheet = img.convert("RGB")
+                else:
+                    sheet.paste(img.convert("RGB"), (i % cols * edge, i // cols * edge))
+        out = BytesIO()
+        sheet.save(out, "JPEG", quality=89)
+        sheets.append(out.getvalue())
+    note = (f" Each attached sheet contains up to {step} images in two columns, left to right, then top to bottom. "
+            "Number the individual images continuously across sheets, ignoring blank trailing slots.") if step > 1 else ""
+    return sheets, note
+
+
 def _call_model(model: str, prompt: str, max_tokens: int, timeout: int,
                  images: list[bytes] | None = None) -> tuple[str, int, int]:
+    if get_settings().free_ai_only and model not in FREE_MODELS:
+        raise RuntimeError("الموديل خارج قائمة التجربة المجانية")
     if model.startswith("groq/"):
         key = _key("GROQ_API_KEY", "groq_api_key")
         if not key:
             raise RuntimeError("GROQ_API_KEY غير مضبوط")
-        return _call_openai_compat("https://api.groq.com/openai/v1/chat/completions", key, model[5:], prompt, max_tokens, timeout,
+        if images:
+            if model != GROQ_VISION:
+                raise RuntimeError("الموديل ده مش مخصص لمراجعة الصور")
+            images, note = _vision_inputs(images)
+            prompt += note
+        return _call_openai_compat("https://api.groq.com/openai/v1/chat/completions", key, model[5:], prompt, max_tokens, timeout, images,
                                    options=_groq_options(model[5:], prompt, max_tokens))
     if model.startswith("gemini/"):
         key = _key("GEMINI_API_KEY", "gemini_api_key")
@@ -274,6 +320,8 @@ def candidate_models(tier: str) -> list[str]:
         add("groq/openai/gpt-oss-20b" if tier == "fast" else "groq/openai/gpt-oss-120b")
         add("groq/openai/gpt-oss-120b" if tier == "fast" else "groq/openai/gpt-oss-20b")
 
+    if s.free_ai_only:
+        return out + [GROQ_VISION] if has_groq else []
     if has_gemini:
         add("gemini/gemini-3.8-flash")
 
@@ -390,7 +438,10 @@ def complete_json(db: Session, prompt: str, *, company_id: str, feature: str, ti
 
 
 def vision_models() -> list[str]:
-    keys = {"gemini": _key("GEMINI_API_KEY", "gemini_api_key"), "openai": _key("OPENAI_API_KEY", "openai_api_key")}
+    groq = _key("GROQ_API_KEY", "groq_api_key")
+    if get_settings().free_ai_only:
+        return [GROQ_VISION] if groq else []
+    keys = {"groq": groq, "gemini": _key("GEMINI_API_KEY", "gemini_api_key"), "openai": _key("OPENAI_API_KEY", "openai_api_key")}
     return [m.strip() for m in get_settings().llm_vision_models.split(",") if keys.get(m.strip().split("/", 1)[0])]
 
 

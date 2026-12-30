@@ -6,9 +6,8 @@ import { ALL_LAYOUTS } from "@/lib/catalog";
 import { drawPost } from "@/lib/render";
 import type { DesignVariant, Dna, Job, Post } from "@/lib/types";
 
-// product designs are drawn from the client's own photo, so there is nothing for the reviewer to doubt
-const note = (v: DesignVariant) => (v.cuts ? "بصورة منتجك" : `${VERDICT[v.verdict]}${v.notes[0] ? `: ${v.notes[0]}` : ""}`);
-const VERDICT: Record<DesignVariant["verdict"], string> = { pass: "جاهز", warn: "محتاج نظرة", fail: "المراجع مش مقتنع", unchecked: "لسه ما اتراجعش" };
+const note = (v: DesignVariant) => (v.cuts ? "بصورة منتجك · بدون مراجعة" : `${v.mode === "template" && v.bg_url ? "الخلفية فقط · " : ""}${VERDICT[v.verdict]}${v.notes[0] ? `: ${v.notes[0]}` : ""}`);
+const VERDICT: Record<DesignVariant["verdict"], string> = { pass: "اجتاز المراجعة", warn: "محتاج نظرة", fail: "المراجع مش مقتنع", unchecked: "لسه ما اتراجعش" };
 
 /** The post drawn with one of its options. AI designs are finished pictures; templates are drawn live with the brand's type. */
 export function PostCanvas({ post, dna, variant, label }: { post: Post; dna: Dna; variant?: DesignVariant; label?: string }) {
@@ -23,7 +22,14 @@ export function PostCanvas({ post, dna, variant, label }: { post: Post; dna: Dna
   return <canvas ref={ref} role="img" aria-label={label || `تصميم: ${post.headline}`} />;
 }
 
+let profile: Promise<{ free_ai_only: boolean }> | undefined;
+
 export default function DesignPicker({ post, dna, onChange }: { post: Post; dna: Dna; onChange: (p: Post) => void }) {
+  const [free, setFree] = useState<boolean | null>(null);
+  useEffect(() => {
+    profile ??= api<{ free_ai_only: boolean }>("/api/health");
+    profile.then(info => setFree(!!info.free_ai_only)).catch(() => { profile = undefined; });
+  }, []);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const options = post.design?.variants || [];
@@ -59,8 +65,11 @@ export default function DesignPicker({ post, dna, onChange }: { post: Post; dna:
       )}
       <div className="row" style={{ gap: 8 }}>
         <button className="btn sm" type="button" disabled={!!busy} onClick={() => make("template")}>{options.length ? "تمبلتس تانية" : "تمبلتس بروفشنال"}</button>
+        {free === false && <>
         <button className="btn sm" type="button" disabled={!!busy} onClick={() => make("ai")}>تصميم AI كامل</button>
         <button className="btn sm" type="button" disabled={!!busy} onClick={() => make("both")}>الاتنين</button>
+        </>}
+        {free && <span className="small muted">تصميم مجاني بصورة منتجك أو خلفية، والنص العربي قابل للتعديل.</span>}
       </div>
       {(busy || msg) && <p className="status small" aria-live="polite">{busy || msg}</p>}
     </div>

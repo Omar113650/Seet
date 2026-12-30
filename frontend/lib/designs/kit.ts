@@ -1,5 +1,5 @@
 // Drawing kit shared by the design packs: type that fits itself, product cut-outs with real shadows, print textures.
-import { lum, nameOf, rgba, setFont, wrap, type PostLike } from "../render";
+import { lum, onColor, nameOf, rgba, setFont, wrap, type PostLike } from "../render";
 import type { Dna, PostDesign } from "../types";
 
 export type Ctx = CanvasRenderingContext2D;
@@ -12,7 +12,7 @@ export type Art = {
 export type Design = { label: string; use: string; cuts: number; draw: (a: Art) => void };
 export const UI = "IBM Plex Sans Arabic";
 
-export const ink = (bg: string, p: Pal) => (lum(bg) > 0.36 ? p.dark : p.light);
+export const ink = (bg: string, p: Pal) => onColor(bg, p.dark, p.light);
 
 export function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   const c = document.createElement("canvas");
@@ -88,6 +88,7 @@ type TypeOpt = { size: number; lines?: number; h?: number; fam?: string; weight?
 /** Sets text as large as the box allows and never leaves one short word alone. (x, y) is the top at the aligned edge. Returns the height used. */
 export function type(ctx: Ctx, text: string | undefined | null, x: number, y: number, w: number, o: TypeOpt): number {
   if (!text) return 0;
+  text = text.trim();
   const { lines: max = 2, h = 1e9, fam = UI, weight = 700, color = "#000", align = "right", min = 22 } = o;
   let size = o.size, L: string[] = [];
   const lead = Math.max(o.lead ?? 1.26, 1.2); // Arabic tails and dots collide below this
@@ -98,9 +99,12 @@ export function type(ctx: Ctx, text: string | undefined | null, x: number, y: nu
   if (L.length > 1 && !text.includes("\n")) for (let tw = w; tw > w * 0.45; tw -= w * 0.03) {
     const t = wrap(ctx, text, tw); if (t.length !== L.length) break; L = t;
   }
+  // Never discard a caption line, even on a manually entered long paragraph.
+  size = Math.min(size, h / Math.max(1, L.length * lead));
+  setFont(ctx, weight, size, fam);
   if (!o.dry) {
     ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = ctx.strokeStyle = color;
-    L.forEach((l, i) => { const ly = y + size * lead * (i + 0.5); if (o.stroke) { ctx.lineWidth = o.stroke; ctx.lineJoin = "round"; ctx.strokeText(l, x, ly); } else ctx.fillText(l, x, ly); });
+    L.forEach((l, i) => { const ly = y + size * lead * (i + 0.5); if (o.stroke) { ctx.lineWidth = o.stroke; ctx.lineJoin = "round"; ctx.strokeText(l, x, ly); } else ctx.fillText(l, x, ly, w); });
   }
   return L.length * size * lead;
 }
@@ -119,9 +123,10 @@ export function inkBox(ctx: Ctx, text: string) {
 /** The client's own logo when there is one, otherwise the brand name set in the brand font. tint = one flat colour. */
 export function logo(a: Art, x: number, y: number, h: number, align: "right" | "left" | "center", tint?: string | null) {
   const { ctx } = a;
+  if (a.logo) h = Math.min(h, 480 * a.logo.height / a.logo.width);
   if (!a.logo) {
     const n = nameOf(a.dna).ar; setFont(ctx, 800, h * 0.8, a.F); ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = tint || a.p.dark;
-    ctx.fillText(n, x, y + h / 2); return ctx.measureText(n).width;
+    ctx.fillText(n, x, y + h / 2, 480); return Math.min(480, ctx.measureText(n).width);
   }
   const w = (h * a.logo.width) / a.logo.height, lx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
   if (!tint) { ctx.drawImage(a.logo, lx, y, w, h); return w; }

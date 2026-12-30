@@ -17,7 +17,7 @@ for (const f of ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-sim
 const file = path.join(out, "model.onnx");
 if (!(await readFile(file).then(good, () => false))) {
   try {
-    const r = await fetch(MODEL, { signal: AbortSignal.timeout(180_000) });
+    const r = await fetch(MODEL, { signal: AbortSignal.timeout(600_000) });
     const data = Buffer.from(await r.arrayBuffer());
     if (!r.ok || !good(data)) throw new Error(`HTTP ${r.status}, ${data.length} bytes`);
     await writeFile(file, data);

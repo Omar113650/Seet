@@ -19,7 +19,10 @@ function ScenePreview({ dna, scene, index, total, caption }: { dna: Dna; scene: 
   // a video scene shows the clip playing under the transparent text layer, like the final reel
   return (
     <div className="reelthumb">
-      {clip && <video src={clip} muted autoPlay loop playsInline preload="metadata" />}
+      {clip && <video onLoadedMetadata={e => {
+        const v = e.currentTarget, ratio = v.videoWidth / v.videoHeight;
+        v.style.objectFit = ratio >= .51 && ratio <= .62 ? "cover" : "contain";
+      }} src={clip} muted autoPlay loop playsInline preload="metadata" />}
       <canvas ref={ref} aria-label={`المشهد ${index + 1}: ${scene.text}`} />
     </div>
   );
@@ -166,7 +169,7 @@ export default function ReelEditor({ post, dna, onChange }: { post: Post; dna: D
         </label>
       )}
       {reel.voice !== "none" && opts?.voice_provider === "edge" && (
-        <p className="small muted">الصوت شغال دلوقتي بخدمة مجانية للتجربة. قبل العملاء اللي بيدفعوا حط مفتاح Azure Speech (مجاني برضه) في الإعدادات.</p>
+        <p className="small muted">التعليق الصوتي عبر Edge للتجربة، بيحتاج إنترنت. لو الخدمة مش متاحة جرّب تاني أو اختار من غير صوت.</p>
       )}
 
       <div className="scenes">

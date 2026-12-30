@@ -13,3 +13,6 @@ pytest>=8
 tzdata>=2024.1
 numpy>=1.26,<3
 edge-tts>=7.0,<8
+Pillow>=11,<14
+# Vercel Linux has no Dockerfile step to install the video tools.
+ffmpeg-binaries-compat==1.1.0; sys_platform == "linux" and platform_machine == "x86_64"

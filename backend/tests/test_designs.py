@@ -62,7 +62,8 @@ def reviewer(monkeypatch):
 def test_reviewer_drops_misspelled_ai_text(client, reviewer):
     h = register(client)
     _, post = one_post(client, h)
-    good = {"score": 90, "looks_generated": False, "text_read": f"«{post['headline']}» قهوة", "notes": []}
+    post = client.patch(f"/api/posts/{post['id']}", headers=h, json={"subheadline": "من الفرن للصحن"}).json()
+    good = {"score": 90, "looks_generated": False, "text_read": f"«{post['headline']}» {post['design']['subheadline']} قهوة", "notes": []}
     reviewer["answers"] = [{**good, "text_read": "كلام ملخبط"}, good]
     options = make(client, h, post["id"], mode="ai")["variants"]
     assert len(options) == 2 and all(o["verdict"] == "pass" for o in options)

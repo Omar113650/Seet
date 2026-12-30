@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, waitJob } from "@/lib/api";
-import { CAR_LAYOUTS, FORMAT_LABEL, LAYOUTS, MONTHS, PLATFORMS, STATUS_LABEL } from "@/lib/catalog";
+import { CAR_LAYOUTS, PRODUCT_LAYOUTS, FORMAT_LABEL, LAYOUTS, MONTHS, PLATFORMS, STATUS_LABEL } from "@/lib/catalog";
 import { canvasBlob, downloadCanvas, drawPost, nameOf } from "@/lib/render";
 import DesignPicker from "./DesignPicker";
 import ReelEditor from "./ReelEditor";
@@ -32,7 +32,10 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
   const [copied, setCopied] = useState(false);
   const locked = post.status === "publishing" || post.status === "published" || post.status === "scheduled";
   const month = Number(post.month.split("-")[1]);
-  const view = { ...post, headline: draft.headline, cta: draft.cta, design: { ...post.design, subheadline: draft.subheadline, badge: draft.badge } };
+  const paintedTextChanged = post.headline !== draft.headline || (post.design?.subheadline || "") !== draft.subheadline
+    || (post.design?.badge || "") !== draft.badge;
+  const view = { ...post, headline: draft.headline, cta: draft.cta, design: { ...post.design,
+    ai_design_url: paintedTextChanged ? null : post.design?.ai_design_url, subheadline: draft.subheadline, badge: draft.badge } };
 
   useEffect(() => setDraft(toDraft(post)), [post]);
   useEffect(() => {
@@ -222,7 +225,7 @@ export default function PostCard({ post, dna, onChange }: { post: Post; dna: Dna
             <label className="f" style={{ flex: 1, minWidth: 140 }}>شكل التصميم
               <select value={post.design?.layout || "bold"} onChange={(e) => patch({ layout: e.target.value })}>
                 {(post.design?.cuts || post.design?.layout?.startsWith("car_")) ? (
-                  <><optgroup label="بصورة منتجك">{Object.entries(CAR_LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</optgroup>
+                  <><optgroup label="بصورة منتجك">{Object.entries(post.design?.layout?.startsWith("car_") || post.design?.variants?.some(v => v.layout?.startsWith("car_")) ? CAR_LAYOUTS : PRODUCT_LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</optgroup>
                     <optgroup label="بصورة خلفية أو كلام">{Object.entries(LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</optgroup></>
                 ) : Object.entries(LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>

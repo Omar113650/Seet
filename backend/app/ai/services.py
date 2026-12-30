@@ -428,6 +428,7 @@ def generate_posts_for_dates(db: Session, brand: Brand, dates: list[date], topic
         posts.append(Post(company_id=brand.company_id, brand_id=brand.id, month=f"{d.year:04d}-{d.month:02d}", **cleaned))
     if not posts:
         raise AIError("invalid_json", "الـ AI ما رجّعش بوستات")
+    designs.dress(brand, posts)
     db.add_all(posts)
     db.commit()
     return posts

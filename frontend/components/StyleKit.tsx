@@ -90,9 +90,9 @@ export default function StyleKit({ brand, onBrand }: { brand: Brand; onBrand: (b
             <div className="refs">
               {refs.filter((r) => r.kind === k.id).map((r) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <span key={r.id} className={r.cut_url ? "refbox" : undefined}>
+                <span key={r.id} className={r.kind === "product" ? "refbox" : undefined}>
                   <span className={`ref ${r.cut_url ? "cut" : ""}`}><img src={r.cut_url || r.url} alt={r.note || k.title} loading="lazy" /><button type="button" aria-label="شيل الصورة" disabled={!!busy} onClick={() => remove(r.id)}><CloseIcon size={14} /></button></span>
-                  {r.cut_url && <input type="text" defaultValue={r.note} maxLength={60} placeholder="اسم المنتج" aria-label="اسم المنتج" onBlur={(e) => rename(r, e.target.value)} />}
+                  {r.kind === "product" && <input type="text" defaultValue={r.note} maxLength={60} placeholder="اسم المنتج" aria-label="اسم المنتج" onBlur={(e) => rename(r, e.target.value)} />}
                 </span>
               ))}
             </div>

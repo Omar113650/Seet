@@ -17,7 +17,9 @@ FRONT = Path(__file__).resolve().parents[2] / "frontend" / "lib"
 @pytest.mark.skipif(not FRONT.exists(), reason="frontend is not next to the backend here")
 def test_keys_match_the_frontend():
     drawn = re.findall(r"^  (car_\w+): \{ label:", (FRONT / "designs" / "cars.ts").read_text("utf-8"), re.M)
-    assert len(drawn) == 30 and set(drawn) == set(templates.CUT_DESIGNS)
+    products = re.findall(r"^  (product_\w+): \{ label:", (FRONT / "designs" / "products.ts").read_text("utf-8"), re.M)
+    assert len(drawn) == 30 and set(drawn + products) == set(templates.CUT_DESIGNS)
+    assert set(products) == set(templates.PRODUCT_LAYOUTS)
     assert set(drawn) == set(re.findall(r"\b(car_\w+):", (FRONT / "catalog.ts").read_text("utf-8")))
 
 
@@ -36,7 +38,8 @@ def test_a_post_never_gets_a_design_it_cannot_fill():
     assert "car_sadu" in templates.cut_ranked("cars", [cut("توسان")], {"headline": "كل عام والوطن بخير"}, "SA")
     assert "car_sadu" not in templates.cut_ranked("cars", [cut("توسان")], {"headline": "كل عام والوطن بخير"}, "EG")
     assert "car_contact" in templates.cut_ranked("cars", [cut("باليسيد"), cut("باليسيد", 2)], plain, "SA")
-    assert templates.cut_ranked("restaurants", [cut("برجر")], plain) == [] == templates.cut_ranked("cars", [], plain)
+    assert templates.cut_ranked("restaurants", [cut("برجر")], plain)[0] == "product_cover"
+    assert templates.cut_ranked("cars", [], plain) == []
 
 
 def test_month_uses_the_clients_products(client):
@@ -56,7 +59,7 @@ def test_month_uses_the_clients_products(client):
     posts = [p for p in client.get(f"/api/brands/{brand['id']}/posts?month=2030-03", headers=h).json() if p["format"] != "reel"]
     layouts = [p["design"]["layout"] for p in posts]
     assert all(x in templates.CUT_DESIGNS for x in layouts) and len(set(layouts)) == len(layouts)
-    assert all(p["design"]["cuts"] and p["design"]["ratio"] == "4:5" for p in posts)
+    assert all(p["design"]["cuts"] and p["design"]["ratio"] == ("9:16" if p["format"] == "story" else "4:5") for p in posts)
 
     pid = posts[0]["id"]
     options = run_job(client, h, client.post(f"/api/posts/{pid}/designs", headers=h, json={"mode": "template"}).json())["result"]["variants"]

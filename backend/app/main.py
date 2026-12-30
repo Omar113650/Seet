@@ -1,5 +1,6 @@
 import logging
 import os
+import shutil
 from contextlib import asynccontextmanager
 
 import hmac
@@ -14,6 +15,11 @@ from .db import init_db
 from .routers import ads, agents, auth, brands, jobs, posts, public, reels, social, usage
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+# Pixabay puts the API key in its query string. Keep HTTP clients from logging full URLs.
+for client_logger in ("httpx", "httpx2"):
+    logging.getLogger(client_logger).setLevel(logging.WARNING)
 
 
 @asynccontextmanager
@@ -83,7 +89,8 @@ def create_app() -> FastAPI:
         cur = get_settings()
         return {"ok": True, "db": "postgres" if is_postgres() else "sqlite", "ai": "live" if cur.ai_live else "mock",
                 "social": "live" if cur.social_live else "mock", "images": cur.image_backend,
-                "stock": cur.stock_backend or "off", "voice": cur.voice_backend}
+                "stock": cur.stock_backend or "off", "voice": cur.voice_backend, "free_ai_only": cur.free_ai_only,
+                "reel_tools": bool(shutil.which(cur.ffmpeg_bin) and shutil.which(cur.ffprobe_bin))}
 
     @app.get("/api/health/ai")
     def health_ai():

@@ -27,7 +27,7 @@ DEFAULT_VOICE = {"SA": "sa_m", "EG": "eg_m"}
 
 
 def probe_seconds(path: str) -> float:
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path],
+    out = subprocess.run([get_settings().ffprobe_bin, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path],
                          capture_output=True, text=True, timeout=30)
     try:
         return float(out.stdout.strip())

@@ -7,6 +7,8 @@ each sector, in order. A style study of the brand's own and competitors' posts c
 import re
 
 TEMPLATES = {
+    "folio": {"photo": True, "use": "wide documentary photograph with a quiet caption rail and a precise typographic masthead"},
+    "dispatch": {"photo": False, "use": "one useful observation or tip, a short supporting detail and a signed footer"},
     "poster": {"photo": True, "use": "one strong photo with a short dramatic line; food, places, people"},
     "editorial": {"photo": True, "use": "premium product or person, calm magazine page"},
     "arch": {"photo": True, "use": "architecture, interiors, clinics; elegant and quiet"},
@@ -54,22 +56,25 @@ CUT_DESIGNS = {
     "car_price": {"cuts": 1, "badge": r"\d", "use": "a real price or instalment, written in badge"},
 }
 
+PRODUCT_LAYOUTS = ("product_still", "product_column", "product_cover")
+CUT_DESIGNS.update({key: {"cuts": 1} for key in PRODUCT_LAYOUTS})
+
 # Order = first choice first. "photo": how this sector's best photographers actually shoot it.
 PACKS = {
-    "restaurants": {"templates": ["poster", "collage", "price", "ticket", "typewall"],
+    "restaurants": {"templates": ["poster", "folio", "collage", "price", "ticket", "dispatch"],
                     "photo": "tight food photography, side or 45 degree angle, steam, char and crumbs visible, one hard warm light, dark natural surface, imperfect hand-made plating"},
     "cars": {"templates": ["spec", "poster", "typewall", "collage", "price"],
              "photo": "real car at three-quarter front angle, low camera, golden hour or overcast sky, clean reflections, real street or showroom floor"},
-    "real_estate": {"templates": ["arch", "spec", "editorial", "poster", "typewall"],
+    "real_estate": {"templates": ["folio", "spec", "editorial", "arch", "dispatch"],
                     "photo": "architectural photography, straight verticals, late afternoon light, lived-in details, no fisheye"},
-    "clinics": {"templates": ["editorial", "arch", "typewall", "stage", "poster"],
+    "clinics": {"templates": ["editorial", "folio", "dispatch", "arch", "poster"],
                 "photo": "calm daylight clinic interior or real hands at work, natural skin texture, no before/after, no plastic smiles"},
-    "ecommerce": {"templates": ["stage", "editorial", "price", "ticket", "collage"],
+    "ecommerce": {"templates": ["editorial", "price", "folio", "ticket", "collage"],
                   "photo": "the product alone in hard directional light with a crisp shadow, one simple prop, seamless coloured background"},
-    "creators": {"templates": ["typewall", "editorial", "poster", "collage", "stage"],
+    "creators": {"templates": ["dispatch", "poster", "folio", "typewall", "editorial"],
                  "photo": "candid portrait or desk scene, window light, 50mm look, real objects"},
 }
-DEFAULT_PACK = {"templates": ["poster", "editorial", "typewall", "collage", "stage"],
+DEFAULT_PACK = {"templates": ["folio", "editorial", "dispatch", "poster", "collage"],
                 "photo": "documentary commercial photography, one clear subject, natural directional light, real surfaces"}
 
 
@@ -97,7 +102,8 @@ def usable_cuts(style: dict | None) -> list[dict]:
 def pick_cuts(style: dict | None, text: str, turn: int = 0) -> list[dict]:
     """The brand's cut-outs for one post: products named in the text first, otherwise a different one each time."""
     cuts = usable_cuts(style)
-    named = [c for c in cuts if c["label"] and c["label"] in text]
+    named = sorted((c for c in cuts if c["label"] and c["label"].casefold() in text.casefold()),
+                   key=lambda c: -len(c["label"]))
     rest = [c for c in cuts if c not in named]
     k = turn % len(rest) if rest else 0
     return named + rest[k:] + rest[:k]
@@ -105,12 +111,19 @@ def pick_cuts(style: dict | None, text: str, turn: int = 0) -> list[dict]:
 
 def cut_ranked(vertical: str | None, cuts: list[dict], post: dict, market: str = "", recent: list[str] | None = None, turn: int = 0) -> list[str]:
     """Product designs this post can really carry, best first. post: headline, subheadline, badge, facts, occasion."""
-    if vertical != "cars" or not cuts:
+    if not cuts:
         return []
+    if vertical != "cars":
+        first = {"restaurants": "product_cover", "ecommerce": "product_still",
+                 "creators": "product_cover"}.get(vertical, "product_column")
+        order = [first, *(k for k in PRODUCT_LAYOUTS if k != first)]
+        return sorted(order, key=lambda k: k in (recent or []))
     words = " ".join(str(post.get(k) or "") for k in ("headline", "subheadline", "occasion"))
     labels = list(dict.fromkeys(c["label"] for c in cuts if c["label"]))
     fits, special = [], []
     for key, n in CUT_DESIGNS.items():
+        if key in PRODUCT_LAYOUTS:
+            continue
         if n.get("same"):
             enough = bool(cuts[0]["label"]) and sum(c["label"] == cuts[0]["label"] for c in cuts) >= n["cuts"]
         elif n.get("label"):
@@ -144,7 +157,8 @@ def as_text(vertical: str | None, style: dict | None) -> str:
     p = pack(vertical)
     lines = ["Design playbook for this brand:", f"- Preferred layouts, best first: {', '.join(ranked(vertical, style, has_badge=True, facts=3)[:6])}",
              f"- How to shoot it: {p['photo']}"]
-    names = list(dict.fromkeys(c["label"] for c in usable_cuts(style) if c["label"]))
+    names = list(dict.fromkeys(r["note"] for r in (style or {}).get("refs") or []
+                               if r.get("kind") == "product" and r.get("note")))
     if names:
         lines.append(f"- Products with real photos ready to use. Name one exactly like this when a post is about it: {', '.join(names[:12])}")
     prof = (style or {}).get("profile") or {}

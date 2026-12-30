@@ -50,7 +50,10 @@ def brand_dna(brief: dict) -> dict:
             {"role": "dark", "name": "بن محمّص", "hex": "#1E1A17"},
             {"role": "light", "name": "حليب", "hex": "#F6EFE6"},
         ],
-        "font_ar": "Reem Kufi", "font_en": "DM Sans", "icon": "hex" if is_cars else "cup",
+        "font_ar": {"clinics": "Tajawal", "real_estate": "El Messiri", "ecommerce": "Cairo", "creators": "Alexandria",
+                    "cars": "Changa"}.get(vertical, "Reem Kufi"),
+        "font_en": "DM Sans", "icon": {"cars": "hex", "restaurants": "cup", "clinics": "heart", "real_estate": "arch",
+                                      "ecommerce": "bag", "creators": "chat"}.get(vertical, "star8"),
         "pillars": [
             {"name": "لحظات يومية", "share": 40}, {"name": "المنتج", "share": 30},
             {"name": "القصة", "share": 20}, {"name": "عروض", "share": 10},
@@ -58,27 +61,24 @@ def brand_dna(brief: dict) -> dict:
     }
 
 
-def _dialect_headlines(dialect: str, name: str) -> list[tuple[str, str, str]]:
-    if dialect == "saudi":
-        return [
-            (f"بدايتك الصح مع {name}", "تفاصيل واضحة وجودة تستاهل وقتك.\nتواصل معنا على الخاص لأي استفسار.", "تواصل معنا"),
-            ("من الكواليس للعميل", "نختار كل تفصيلة بعناية عشان توصلك بأفضل صورة.\nشوف أحدث التشكيلات عندنا.", "اكتشف الجديد"),
-            ("جديدنا وصل اليوم", "منتج جديد يضيف فرق واضح لتجربتك اليومية.\nمتاح للطلب السريع الآن.", "اطلب الآن"),
-            ("وش تختار اليوم؟", "اكتب لنا اختيارك في التعليقات ونساعدك تختار الأنسب لك.", "شاركنا رأيك"),
-        ]
-    if dialect == "msa":
-        return [
-            (f"تجربة متكاملة مع {name}", "جودة ثابتة واهتمام بأدق التفاصيل في كل طلب.\nتواصل معنا اليوم.", "تواصل معنا"),
-            ("قصة الجودة لدينا", "نلتزم بمعايير دقيقة لتقديم قيمة حقيقية تدوم معك.", "اعرف المزيد"),
-            ("إصدار جديد متاح الآن", "تعرّف على أحدث إضافاتنا المصمّمة لتلبية احتياجاتك.", "اطلب الآن"),
-            ("أيهما تفضّل اليوم؟", "شاركنا اختيارك في التعليقات وسيسعد فريقنا بمساعدتك.", "اكتب رأيك"),
-        ]
-    return [
-        (f"صباحك أحلى مع {name}", "جودة مظبوطة وطلب بيوصلك بسرعة ومن غير تعقيد.\nابعثلنا رسالة أو زورنا النهارده.", "زورونا النهارده"),
-        ("من ورا الكواليس", "بنهتم بكل تفصيلة صغيرة عشان تجربتك تطلع أحلى من المتوقع.\nشوف الفرق بنفسك.", "شوف التفاصيل"),
-        ("جديدنا وصل خلاص", "حاجة جديدة ومختلفة جهزنالها عشان تليق بذوقك.\nمتاحة دلوقتي للطلب الفوري.", "اطلب دلوقتي"),
-        ("تختار إيه النهارده؟", "قولنا في الكومنتات اختيارك المفضّل وهنقولك أقوى عرض عليه.", "اكتبلنا في كومنت"),
-    ]
+def _dialect_headlines(dialect: str, name: str, vertical: str) -> list[tuple[str, str, str]]:
+    shots = _DEMO_SHOTS.get(vertical, _DEFAULT_SHOTS)
+    question, invite, comment = {
+        "saudi": ("وش يهمك أكثر؟", "أرسل لنا سؤالك", "شاركنا رأيك"),
+        "egyptian": ("إيه اللي يفرق معاك؟", "ابعتلنا سؤالك", "قولنا رأيك"),
+    }.get(dialect, ("ما الذي يهمك أكثر؟", "أرسل سؤالك", "شاركنا رأيك"))
+    examples = _DEMO_DETAILS.get(vertical, _DEMO_DETAILS["other"])
+    rows = []
+    for i, (detail, _) in enumerate(shots):
+        _, tip, _ = examples[i]
+        rows.append((detail, f"{tip}\n{question}", comment))
+    for subject, tip, choice in examples:
+        rows.append((choice, f"{tip}\n{comment}.", invite))
+    for subject, tip, choice in examples:
+        rows.append((subject, f"{choice}\n{tip}", comment))
+    for subject, tip, choice in examples:
+        rows.append((f"{subject} مع {name}", f"{tip}\n{invite}.", invite))
+    return rows
 
 
 def _default_tags(market: str, vertical: str) -> list[str]:
@@ -105,7 +105,7 @@ def calendar(
     name = _brand_label(brand_name)
     formats = ["post", "reel", "post", "story", "post", "post", "reel", "post", "story", "post", "post", "reel"]
     pillars = ["لحظات يومية", "القصة", "المنتج", "لحظات يومية", "عروض", "القصة", "لحظات يومية", "المنتج", "عروض", "القصة", "عروض", "لحظات يومية"]
-    copy_bank = _dialect_headlines(dialect, name)
+    copy_bank = _dialect_headlines(dialect, name, vertical)
     tags = _default_tags(market, vertical)
     step = max(1, days_in_month // count)
     posts = []
@@ -158,28 +158,62 @@ def ads_plan(platforms: list[str], market: str = "EG", idea: str = "", brand_nam
     }
 
 
-def _design(i: int, vertical: str = "") -> dict:
-    from .templates import pack
+# Keyless examples are prompts for a conversation, never promises about the owner.
+_DEMO_DETAILS = {
+    "restaurants": [("أول طلب في اليوم", "ابدأ بالمشروب اللي يناسب وقتك.", "قهوة سريعة ولا قعدة طويلة؟"),
+                    ("درجة التحميص", "اسأل عن التحميص قبل اختيار البن.", "حمضية خفيفة ولا طعم محمّص؟"),
+                    ("طبق المشاركة", "اختاروا طبقين مختلفين وبدّلوا أول لقمة.", "حلو ولا حادق؟")],
+    "cars": [("لفة التجربة", "جرّب الركنة في مساحة قريبة من مكانك المعتاد.", "شوارع ضيقة ولا طريق مفتوح؟"),
+             ("مساحة الأرجل", "اضبط مقعد السائق قبل تجربة الكنبة الخلفية.", "المساحة قدام ولا ورا؟"),
+             ("ارتفاع باب الشنطة", "قارن عرض فتحة الشنطة بأكبر حقيبة معاك.", "شنط سفر ولا عربة أطفال؟")],
+    "clinics": [("موعد الزيارة", "اسأل عن الأوراق المطلوبة قبل الموعد.", "موعد صباحي ولا مسائي؟"),
+                ("ورقة الأسئلة", "رتّب أسئلتك حسب الأولوية قبل الاستشارة.", "تكتب أسئلتك ولا تسجّلها؟"),
+                ("بعد الاستشارة", "اسأل الفريق عن طريقة التواصل للمتابعة.", "تفضّل اتصال ولا رسالة؟")],
+    "real_estate": [("المعاينة الثانية", "جرّب زيارة الشارع وقت خروج المدارس.", "معاينة بالنهار ولا بالليل؟"),
+                    ("ضوء الصالة", "لاحظ مكان الشمس على الحائط وقت الزيارة.", "شمس الصباح ولا العصر؟"),
+                    ("الشارع من الشباك", "افتح الشباك لحظة واسمع صوت الشارع.", "واجهة رئيسية ولا جانبية؟")],
+    "ecommerce": [("قبل الدفع", "راجع تكلفة الشحن في إجمالي الطلب.", "التوصيل للبيت ولا الاستلام؟"),
+                  ("المقاس المناسب", "قارن القياس المكتوب بقطعة عندك.", "المقاس بالحروف ولا بالسنتيمتر؟"),
+                  ("هدية في الطريق", "اسأل عن إمكانية إخفاء السعر من الفاتورة.", "تغليف هدية ولا علبة عادية؟")],
+    "creators": [("أول ثانيتين", "جرّب تبدأ بالنتيجة قبل شرح الخطوات.", "سؤال ولا مشهد صامت؟"),
+                 ("دفتر الأفكار", "ارجع لآخر سؤال متكرر في التعليقات.", "تعليق ولا رسالة خاصة؟"),
+                 ("زاوية التصوير", "صوّر نفس الحركة من زاويتين وقارن.", "لقطة واسعة ولا قريبة؟")],
+    "other": [("تفاصيل الطلب", "ابدأ بتحديد أهم شرط عندك.", "الوقت ولا التكلفة؟"),
+              ("طريقة الشغل", "اسأل عن مثال قريب من طلبك.", "شرح سريع ولا مثال كامل؟"),
+              ("التواصل", "اكتب المطلوب والموعد المناسب في رسالة واحدة.", "رسالة ولا مكالمة؟")],
+}
 
-    layouts = pack(vertical)["templates"]
-    layout = layouts[i % len(layouts)]
-    vq = {
-        "restaurants": "specialty coffee and fresh croissant on warm wooden cafe table, soft morning daylight",
-        "cars": "modern showroom car interior and exterior, soft daylight, clean background",
-        "clinics": "clean modern medical beauty clinic interior, soft lighting",
-        "real_estate": "modern luxury apartment living room, natural daylight",
-    }.get(vertical, "modern bright brand workspace, clean minimal composition, soft daylight")
-    return {
-        "subheadline": "جودة مظبوطة وسرعة في كل طلب",
-        "badge": "خصم 20%" if layout in ("ticket", "price") else "",
-        "layout": layout,
-        "visual_prompt": vq,
-    }
+_DEMO_SHOTS = {
+    "restaurants": [("قهوة مع الفطار؟", "coffee breakfast table"), ("خفيفة ولا مركّزة؟", "barista pouring espresso"),
+                    ("مع أول رشفة", "croissant coffee cup")],
+    "cars": [("قبل تجربة القيادة", "car showroom"), ("مساحة المقعد الخلفي", "car back seats"),
+             ("الشنطة تكفي سفرك؟", "loading car luggage")],
+    "clinics": [("قبل أول زيارة", "clinic reception"), ("اكتب أسئلتك", "writing notebook"),
+                ("وقت الاستشارة", "doctor consultation")],
+    "real_estate": [("قبل معاينة الشقة", "apartment entrance"), ("اتجاه ضوء الصباح", "sunlit living room"),
+                    ("المسافة من الشارع", "balcony street view")],
+    "ecommerce": [("قبل تأكيد الطلب", "online shopping"), ("المقاس على الطبيعة", "measuring product"),
+                  ("تفاصيل التغليف", "packing order")],
+    "creators": [("بداية الريل", "camera setup"), ("من سؤال لفكرة", "writing storyboard"),
+                 ("اللقطة الأولى", "filming closeup")],
+}
+_DEFAULT_SHOTS = [("قبل الاختيار", "customer conversation"), ("من وراء الكواليس", "workshop detail"),
+                  ("الخطوة التالية", "writing notes")]
+
+
+def _design(i: int, vertical: str = "") -> dict:
+    from .templates import ranked
+
+    layouts = [k for k in ranked(vertical, None) if k != "spec"]
+    shots = _DEMO_SHOTS.get(vertical, _DEFAULT_SHOTS)
+    _, query = shots[i % len(shots)]
+    return {"subheadline": "", "badge": "", "layout": layouts[i % len(layouts)],
+            "photo_query": query, "visual_prompt": query}
 
 
 def posts_for_dates(dates: list[str], dialect: str = "egyptian", brand_name: str = "", market: str = "EG", vertical: str = "") -> list[dict]:
     name = _brand_label(brand_name)
-    copy_bank = _dialect_headlines(dialect, name)
+    copy_bank = _dialect_headlines(dialect, name, vertical)
     tags = _default_tags(market, vertical)
     return [
         {
@@ -319,34 +353,22 @@ def _topic_visual_query(topic: str, vertical: str) -> str:
 
 
 def reel_script(topic: str = "", brand_name: str = "", vertical: str = "", dialect: str = "egyptian") -> dict:
-    name = _brand_label(brand_name)
-    subject = (topic or "").strip() or f"أقوى تجربة من {name}"
-    pq = _topic_visual_query(subject, vertical)
-    is_cars = vertical == "cars" or any(w in subject for w in ("عربية", "سيار"))
-    if is_cars:
-        return {
-            "scenes": [
-                {"text": "بتدور على عربية مضمونة؟", "sub": "", "voice": "بتدور على عربية مستعملة وخايف من العيوب؟", "photo_query": pq, "visual_prompt": pq},
-                {"text": "فحص شامل وموثق", "sub": "تقرير مكتوب لكل عربية", "voice": "كل عربية عندنا بتعدي فحص كامل وبتاخد تقريرها مكتوب", "photo_query": "car inspection mechanic", "visual_prompt": "mechanic inspecting a car"},
-                {"text": "ضمان وشفافية", "sub": "", "voice": "ومعاها ضمان واضح وتفاصيل سعر معلنة من الأول", "photo_query": "happy customer car keys", "visual_prompt": "customer receiving car keys"},
-            ],
-            "outro_voice": "كلمنا على الواتساب النهارده",
-            "title": subject[:60],
-            "caption": f"{subject}\nفحص كامل وضمان مكتوب. كلمنا على الواتساب.",
-            "hashtags": ["#سيارات", "#ضمان"],
-            "cta": "كلمنا واتساب",
-        }
+    title = (topic or "").strip()[:60] or _brand_label(brand_name)
+    shots = _DEMO_SHOTS.get(vertical, _DEFAULT_SHOTS)
+    lines = {
+        "cars": ("تختار السيارة من الصورة؟", "جرّب الجلوس في الخلف قبل ما تقرر", "وشوف مساحة الشنطة مع أغراض السفر"),
+        "restaurants": ("تحب القهوة مع الفطار؟", "قهوة خفيفة ولا جرعة إسبريسو مركزة؟", "وإيه أول حاجة تاكلها معاها؟"),
+        "real_estate": ("تزور الشقة في أي وقت؟", "شوف ضوء الصباح في الصالة", "وافتح الشباك واسمع صوت الشارع"),
+        "clinics": ("عندك أسئلة قبل الزيارة؟", "اكتب كل سؤال في ورقة", "وخذ الورقة معك للاستشارة"),
+        "ecommerce": ("كيف تتأكد من المقاس؟", "قارن الأبعاد بشيء عندك في البيت", "واسأل عن طريقة التغليف قبل الطلب"),
+        "creators": ("من وين تبدأ التصوير؟", "اختار سؤال واحد من التعليقات", "وصوّر الإجابة في لقطة واحدة"),
+    }.get(vertical, ("إيه أول سؤال في بالك؟", "خلّينا نبدأ من التفاصيل اللي تهمك", "شاركنا سؤالك في التعليقات"))
+    cta = {"saudi": "شاركنا سؤالك", "egyptian": "اكتبلنا سؤالك"}.get(dialect, "أرسل سؤالك")
     return {
-        "scenes": [
-            {"text": subject[:48], "sub": f"من {name}", "voice": f"لو بتدور على {subject}، الفيديو ده ليك." if dialect != "saudi" else f"إذا تبحث عن {subject}، المقطع هذا لك.", "photo_query": pq, "visual_prompt": pq},
-            {"text": "جودة تبان من الأول", "sub": "تفاصيل مظبوطة يومياً", "voice": "بنهتم بكل تفصيلة صغيرة عشان يوصلك أحلى جودة في أسرع وقت.", "photo_query": pq, "visual_prompt": f"{pq} close up"},
-            {"text": "جرّبها النهارده", "sub": f"متاح دلوقتي في {name}", "voice": "ابعثلنا رسالة أو زورنا النهارده واستمتع بالتجربة.", "photo_query": pq, "visual_prompt": f"{pq} lifestyle"},
-        ],
-        "outro_voice": "كلمنا على الواتساب النهارده",
-        "title": subject[:60],
-        "caption": f"{subject}\nجودة ثابتة وتفاصيل تفرق مع {name}. ابعتلنا رسالة دلوقتي.",
-        "hashtags": _default_tags("EG", vertical),
-        "cta": "كلمنا واتساب",
+        "scenes": [{"text": detail, "sub": "", "voice": line, "photo_query": q, "visual_prompt": q}
+                   for (detail, q), line in zip(shots, lines)],
+        "outro_voice": cta, "title": title, "caption": f"{title}\n{lines[0]}",
+        "hashtags": _default_tags("SA" if dialect == "saudi" else "EG", vertical), "cta": cta,
     }
 
 

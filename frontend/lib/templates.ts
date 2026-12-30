@@ -22,14 +22,14 @@ function clipped(ctx: Ctx, path: () => void, draw: () => void) {
 /** Biggest size at which the text fits the box, by width, line count and height. */
 function setType(ctx: Ctx, text: string, fam: string, w: number, h: number, max: number, maxLines: number, lead = 1.2, weight = 700) {
   let size = max, lines: string[] = [];
-  for (; size > 34; size -= 3) {
+  for (; size > 20; size -= 2) {
     setFont(ctx, weight, size, fam);
     lines = wrap(ctx, text, w);
     if (lines.length <= maxLines && lines.length * size * lead <= h && lines.every((l) => ctx.measureText(l).width <= w)) break;
   }
   setFont(ctx, weight, size, fam);
   lines = balance(ctx, wrap(ctx, text, w), text, w);
-  return { size, lines, height: lines.length * size * lead, lead };
+  return { size, lines, width: w, height: lines.length * size * lead, lead };
 }
 /** Avoids a single short word alone on the last line. */
 function balance(ctx: Ctx, lines: string[], text: string, w: number) {
@@ -42,12 +42,12 @@ function balance(ctx: Ctx, lines: string[], text: string, w: number) {
   }
   return best;
 }
-function paint(ctx: Ctx, t: { size: number; lines: string[]; lead: number }, fam: string, x: number, y: number, align: CanvasTextAlign, color: string | ((i: number) => string), weight = 700) {
+function paint(ctx: Ctx, t: { size: number; lines: string[]; lead: number; width?: number }, fam: string, x: number, y: number, align: CanvasTextAlign, color: string | ((i: number) => string), weight = 700) {
   setFont(ctx, weight, t.size, fam);
   ctx.textAlign = align; ctx.textBaseline = "middle";
   t.lines.forEach((l, i) => {
     ctx.fillStyle = typeof color === "string" ? color : color(i);
-    ctx.fillText(l, x, y + t.size * t.lead * (i + 0.5));
+    ctx.fillText(l, x, y + t.size * t.lead * (i + 0.5), t.width);
   });
 }
 function small(ctx: Ctx, text: string, x: number, y: number, w: number, size: number, color: string, align: CanvasTextAlign = "right", weight = 500, maxLines = 2) {
@@ -60,9 +60,9 @@ function small(ctx: Ctx, text: string, x: number, y: number, w: number, size: nu
 function action(ctx: Ctx, text: string, x: number, y: number, size: number, color: string, align: "right" | "left" = "right") {
   if (!text) return;
   setFont(ctx, 700, size, UI);
-  const tw = ctx.measureText(text).width, arrow = size * 1.1, gap = size * 0.45;
+  const tw = Math.min(300, ctx.measureText(text).width), arrow = size * 1.1, gap = size * 0.45;
   const right = align === "right" ? x : x + tw + gap + arrow;
-  ctx.fillStyle = color; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(text, right, y);
+  ctx.fillStyle = color; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(text, right, y, tw);
   const ax = right - tw - gap;
   ctx.strokeStyle = color; ctx.lineWidth = Math.max(3, size * 0.09); ctx.lineCap = "round"; ctx.lineJoin = "round";
   ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - arrow, y);
@@ -76,6 +76,32 @@ function shade(ctx: Ctx, W: number, y0: number, y1: number, color: string, a0: n
 const facts = (d: PostDesign) => (d.facts || []).filter((f) => f?.value && f?.label).slice(0, 3);
 
 export const TEMPLATES: Record<string, { label: string; needsPhoto: boolean; draw: (s: Scene) => void }> = {
+  folio: { label: "صورة وتوقيع", needsPhoto: true, draw: ({ ctx, W, H, tall, dna, p, post, d, img }) => {
+    const M = 64, top = tall ? 240 : 62, base = H - (tall ? 290 : 70), x = W - M, w = W - M * 2;
+    ctx.fillStyle = p.light; ctx.fillRect(0, 0, W, H);
+    brandMark(ctx, dna, x, top + 18, p.dark, "right", 38);
+    small(ctx, d.badge || post.occasion, M, top - 6, 375, 32, p.dark, "left", 600, 1);
+    const head = setType(ctx, post.headline, dna.font_ar, w, tall ? 256 : 204, tall ? 116 : 96, 2, 1.24);
+    paint(ctx, head, dna.font_ar, x, top + 84, "right", p.dark);
+    const y = top + 120 + head.height;
+    crop(ctx, img!, 0, y, W, base - y - 92);
+    small(ctx, d.subheadline || "", x, base - 54, w * .57, 32, p.dark, "right", 500, 2);
+    action(ctx, post.cta, M, base - 6, 34, p.dark, "left");
+  } },
+  dispatch: { label: "رسالة من البراند", needsPhoto: false, draw: ({ ctx, W, H, tall, dna, p, post, d }) => {
+    const M = 84, top = tall ? 260 : 90, base = H - (tall ? 310 : 96), w = W - 2 * M, x = W - M;
+    ctx.fillStyle = p.light; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = p.primary; ctx.fillRect(W - 24, 0, 24, H);
+    brandMark(ctx, dna, x, top + 18, p.dark, "right", 42);
+    small(ctx, d.badge || post.occasion, M, top - 10, 380, 36, p.dark, "left", 700, 1);
+    const head = setType(ctx, post.headline, dna.font_ar, w, (base - top) * .52, tall ? 176 : 142, 3, 1.26);
+    const y = (base + top - head.height - (d.subheadline ? 120 : 0)) / 2;
+    paint(ctx, head, dna.font_ar, x, y, "right", p.dark);
+    small(ctx, d.subheadline || "", x, y + head.height + 32, w, 44, rgba(p.dark, .8));
+    ctx.fillStyle = p.primary; ctx.fillRect(M, base - 84, w, 4);
+    action(ctx, post.cta, x, base - 8, 38, p.dark);
+  } },
+
   // One big photo, one big line of type at the top. Food, places, people.
   poster: { label: "بوستر سينمائي", needsPhoto: true, draw: ({ ctx, W, H, tall, dna, p, post, d, img }) => {
     crop(ctx, img!, 0, 0, W, H, 1, 0.5, 0.6);

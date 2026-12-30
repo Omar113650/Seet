@@ -50,10 +50,11 @@ export const AD_PLATFORMS = ["Instagram + Facebook", "TikTok", "Snapchat", "Goog
 export const FEATURE_LABEL: Record<string, string> = {
   dna: "هوية البراند", calendar: "خطة المحتوى", regen: "إعادة صياغة بوست", ads: "خطة إعلانية",
   agent: "المنسّق (أوامر)", image: "صورة بالـ AI", discovery: "أسئلة الدراسة", strategy: "الاستراتيجية",
-  reel: "سكريبت ريل", talk: "سكريبت التلقين", voice: "صوت الريلز (حروف)", stock_video: "لقطات فيديو",
+  reel: "سكريبت ريل", talk: "سكريبت التلقين", voice: "صوت الريلز (حروف)", stock_video: "لقطات فيديو", stock_review: "اختيار الصور واللقطات",
   trends: "رادار التريند", quality: "حارس الجودة", report: "التقرير الشهري", design: "تصميمات", style: "تحليل ستايل المنافسين", design_review: "مراجعة التصميم",
 };
 export const LAYOUTS: Record<string, string> = {
+  folio: "صورة وتوقيع", dispatch: "رسالة من البراند",
   poster: "بوستر سينمائي", editorial: "صفحة مجلة", arch: "قوس معماري", stage: "المنتج على مسرح", collage: "كولاج تفاصيل",
   spec: "مواصفات وأرقام", price: "السعر بطل", ticket: "كوبون عرض", typewall: "حائط كلام",
   photo_overlay: "صورة كاملة", photo_split: "صورة + لون", bold: "عنوان جريء", offer: "عرض وخصم", minimal: "هادي وفخم", quote: "رأي عميل",
@@ -62,7 +63,10 @@ export const LAYOUTS: Record<string, string> = {
 export const CAR_LAYOUTS: Record<string, string> = {
   car_giant: "اسم عملاق ورا العربية", car_gauge: "عداد القرار", car_roadsign: "لوحة الطريق", car_blueprint: "من الرسم للطريق", car_plate: "اللوحة هي العنوان", car_parking: "مكانها محجوز", car_boarding: "كارت صعود", car_cover: "غلاف مجلة", car_salary: "ورقة التقويم", car_chat: "محادثة", car_paintchip: "كارت اللون", car_racing: "خطوط السباق", car_road: "الطريق جوه اللوجو", car_contact: "شريط نيجاتيف", car_callouts: "شاور على التفاصيل", car_versus: "دي ولا دي", car_lookbook: "كتالوج المعرض", car_newspaper: "خبر الصفحة الأولى", car_halftone: "طباعة شبكية", car_lens: "عدسة مكبرة", car_teaser: "خمّن مين", car_stamp: "طابع بريد", car_sticker: "ورقة الزجاج", car_swiss: "سويسري", car_lockscreen: "شاشة القفل", car_keytag: "ميدالية المفتاح", car_echo: "الصدى", car_sadu: "نقشة سدو", car_dunes: "كثبان", car_price: "السعر على الأرض",
 };
-export const ALL_LAYOUTS: Record<string, string> = { ...LAYOUTS, ...CAR_LAYOUTS };
+export const PRODUCT_LAYOUTS: Record<string, string> = {
+  product_still: "تصوير استوديو", product_column: "كتالوج", product_cover: "غلاف المنتج",
+};
+export const ALL_LAYOUTS: Record<string, string> = { ...LAYOUTS, ...CAR_LAYOUTS, ...PRODUCT_LAYOUTS };
 export const PHOTO_LAYOUTS = ["photo_overlay", "photo_split", "poster", "editorial", "arch", "stage", "collage", "spec", "price"];
 export const TIMEZONES: Record<string, string> = { "Africa/Cairo": "توقيت مصر", "Asia/Riyadh": "توقيت السعودية", "Asia/Dubai": "توقيت الإمارات" };
 export const DEFAULT_TZ: Record<string, string> = { EG: "Africa/Cairo", SA: "Asia/Riyadh", AE: "Asia/Dubai" };

@@ -42,8 +42,9 @@ def integrations_status(user: User = Depends(current_user)):
                 "name": "محرك الذكاء الاصطناعي (LLM)",
                 "mode": "live" if s.ai_live else "mock",
                 "provider": (s.model_list("quality")[0].split("/")[0] if s.ai_live and s.model_list("quality") else "mock"),
-                "detail": "متصل ويعمل بالموديلات الحقيقية" if s.ai_live else "يعمل بالوضع التجريبي — أضف GROQ_API_KEY أو OPENAI_API_KEY أو GEMINI_API_KEY في .env",
-                "env_keys": ["GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"],
+                "detail": ("مفتاح Groq موجود، تأكد من استخدام الخطة المجانية" if s.ai_live else "أضف GROQ_API_KEY للكتابة ومراجعة الصور") if s.free_ai_only else
+                          "متصل ويعمل بالموديلات الحقيقية" if s.ai_live else "يعمل بالوضع التجريبي — أضف GROQ_API_KEY أو OPENAI_API_KEY أو GEMINI_API_KEY في .env",
+                "env_keys": ["GROQ_API_KEY"] if s.free_ai_only else ["GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"],
             },
             {
                 "id": "meta_social",
@@ -66,16 +67,17 @@ def integrations_status(user: User = Depends(current_user)):
                 "name": "صور وفيديوهات حقيقية (Stock)",
                 "mode": "live" if s.stock_backend in ("pexels", "pixabay") else "mock",
                 "provider": s.stock_backend or "off",
-                "detail": f"متصل عبر {s.stock_backend}" if s.stock_backend in ("pexels", "pixabay") else "أضف PIXABAY_API_KEY (مجاني) لصور وفيديوهات الريلز الحقيقية",
+                "detail": f"إعدادات {s.stock_backend} موجودة" if s.stock_backend in ("pexels", "pixabay") else "أضف PIXABAY_API_KEY (مجاني) لصور وفيديوهات الريلز الحقيقية",
                 "env_keys": ["PIXABAY_API_KEY", "PEXELS_API_KEY"],
             },
             {
                 "id": "images",
                 "name": "توليد صور التصميم بالـ AI",
-                "mode": "live" if s.image_backend != "mock" else "mock",
+                "mode": "live" if s.image_backend not in ("mock", "off") else "mock",
                 "provider": s.image_backend,
-                "detail": f"يعمل عبر {s.image_backend}" if s.image_backend != "mock" else "أضف FAL_KEY أو CF_ACCOUNT_ID + CF_API_TOKEN أو مفتاح AI",
-                "env_keys": ["FAL_KEY", "CF_ACCOUNT_ID", "CF_API_TOKEN"],
+                "detail": ("إعدادات Cloudflare موجودة" if s.image_backend == "cloudflare" else "أضف CF_ACCOUNT_ID وCF_API_TOKEN لتوليد الصور") if s.free_ai_only else
+                          f"يعمل عبر {s.image_backend}" if s.image_backend not in ("mock", "off") else "أضف FAL_KEY أو CF_ACCOUNT_ID + CF_API_TOKEN أو مفتاح AI",
+                "env_keys": ["CF_ACCOUNT_ID", "CF_API_TOKEN"] if s.free_ai_only else ["FAL_KEY", "CF_ACCOUNT_ID", "CF_API_TOKEN"],
             },
             {
                 "id": "voice",
@@ -83,7 +85,7 @@ def integrations_status(user: User = Depends(current_user)):
                 "mode": "live" if s.voice_backend in ("azure", "edge") else "mock",
                 "provider": s.voice_backend,
                 "detail": f"يعمل عبر {s.voice_backend} (أصوات مصرية وسعودية)" if s.voice_backend in ("azure", "edge") else "يعمل بالوضع التجريبي — أضف AZURE_SPEECH_KEY للصوت الرسمي",
-                "env_keys": ["AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION"],
+                "env_keys": [] if s.free_ai_only else ["AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION"],
             },
             {
                 "id": "storage",

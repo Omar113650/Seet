@@ -39,6 +39,8 @@ def reel_of(post: Post, brand: Brand) -> dict:
 
 def set_reel(post: Post, reel: dict) -> None:
     post.design = {**copy.deepcopy(post.design or {}), "reel": reel}
+    post.quality_review = None
+    post.approved = False
 
 
 def _clean_scene(x: dict) -> dict | None:
@@ -78,12 +80,12 @@ def generate_script(db: Session, brand: Brand, post: Post, voice: str | None = N
         reel["seconds"] = seconds
     current = {"headline": post.headline, "caption": post.caption, "cta": post.cta, "occasion": post.occasion, "pillar": post.pillar}
     data = complete_json(db, prompts.reel_script(brand.brief or {}, brand.dna or {}, current, _dialect(reel, brand),
-                                                 brand_context(brand, 3000), SECONDS.get(reel["seconds"], 4), reel["style"] == "montage"),
+                                                 brand_context(brand, 3000), SECONDS.get(reel["seconds"], 4), reel["style"] == "montage", reel["seconds"]),
                          company_id=brand.company_id, brand_id=brand.id, feature="reel", tier="quality",
                          mock=lambda: mock.reel_script(post.headline or post.caption, brand.name, (brand.brief or {}).get("vertical", ""), _dialect(reel, brand)),
                          max_tokens=2000)
     items = data.get("scenes") if isinstance(data, dict) else None
-    scenes = [s for s in (_clean_scene(x) for x in (items or [])[:MAX_SCENES]) if s]
+    scenes = [s for s in (_clean_scene(x) for x in items[:MAX_SCENES]) if s] if isinstance(items, list) else []
     if len(scenes) < 2:
         raise AIError("invalid_json", "الـ AI ما رجّعش مشاهد كفاية، جرب تاني")
     old = reel.get("scenes") or []
@@ -137,13 +139,19 @@ def _scene(post: Post, brand: Brand, index: int) -> tuple[dict, dict]:
 def scene_photo(db: Session, brand: Brand, post: Post, index: int, source: str, custom: str = "") -> dict:
     """source: "stock" (real photo), "ai" (generated photo) or "video" (a real stock video clip)."""
     reel, sc = _scene(post, brand, index)
-    query = (custom or sc.get("photo_query") or "business")[:80]
+    query = (custom or sc.get("photo_query") or sc.get("visual_prompt") or post.headline)[:80]
+    used = {(s.get("credit") or {}).get("url") for s in reel["scenes"]} - {None, ""}
     if source == "video":
-        sc["clip_url"], sc["credit"] = stock_video.fetch_clip(db, brand, query, render_mod.RHYTHMS[reel.get("rhythm", "calm")]["floor"])
+        minimum = max(render_mod.RHYTHMS[reel.get("rhythm", "calm")]["floor"],
+                      (reel["seconds"] - 2.6) / len(reel["scenes"]) + .5)
+        sc["clip_url"], sc["credit"] = stock_video.fetch_clip(db, brand, query, minimum, used)
+        sc["bg_url"] = None
     else:
-        prompt = (f"{custom or sc.get('visual_prompt') or post.headline}. Professional vertical video frame, cinematic light, "
-                  "photorealistic, clean composition. No text, no letters, no logos, no watermark.")
-        url, credit = images.make_photo(db, brand, prompt=prompt, query=query, size=(1080, 1920), source=source)
+        subject = custom or sc.get("visual_prompt") or post.headline
+        framing = ("establish the setting", "tight detail of the action", "show the result in use")[index % 3]
+        prompt = images.shot_direction(brand, subject, f"Vertical 9:16, {framing}, subject in middle third, clear lower margin")
+        refs = images.product_refs(brand, f"{post.headline} {sc.get('text')} {subject}") if source == "ai" else None
+        url, credit = images.make_photo(db, brand, prompt=prompt, query=query, size=(1080, 1920), source=source, refs=refs, used=used)
         sc["bg_url"], sc["clip_url"], sc["credit"] = url, None, credit
     set_reel(post, reel)
     post.video_url = None
@@ -156,6 +164,7 @@ def _fill_media(db: Session, brand: Brand, post: Post) -> None:
     reel = reel_of(post, brand)
     order = ("video", "stock", "ai") if reel.get("style") == "montage" else ("stock", "ai")
     for i, sc in enumerate(reel["scenes"]):
+        reasons = []
         if sc.get("bg_url") or sc.get("clip_url"):
             continue
         for source in order:
@@ -165,12 +174,13 @@ def _fill_media(db: Session, brand: Brand, post: Post) -> None:
             except AIError as exc:
                 if exc.code == "budget_exceeded":
                     raise
+                reasons.append(exc.message)
         else:
             if post.bg_url:
-                sc["bg_url"] = post.bg_url
+                reel["scenes"][i]["bg_url"] = post.bg_url
                 set_reel(post, reel)
             else:
-                raise AIError("image_failed", "مقدرناش نجيب صور أو لقطات للمشاهد، ارفع صورك أو جرب تاني")
+                raise AIError("image_failed", f"مشهد {i + 1} — " + " · ".join(dict.fromkeys(reasons)) + " أو ارفع ملفك")
         reel = reel_of(post, brand)
 
 
@@ -232,7 +242,7 @@ def render_reel(db: Session, brand: Brand, post: Post, overlay_urls: list[str]) 
         elif reel["music"] == "custom" and reel.get("music_url"):
             track = fetch(reel["music_url"], "music")
         out = os.path.join(work, "reel.mp4")
-        seconds = render_mod.render(parts, track, work, out, reel.get("rhythm", "calm"), beat)
+        seconds = render_mod.render(parts, track, work, out, reel.get("rhythm", "calm"), beat, reel["seconds"])
         with open(out, "rb") as f:
             url = save_image(f.read(), brand.company_id, "mp4", "video/mp4")
     if chars:

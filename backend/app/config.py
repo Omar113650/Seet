@@ -1,4 +1,7 @@
 import os
+import shutil
+from importlib.util import find_spec
+from pathlib import Path
 from functools import lru_cache
 
 from pydantic import field_validator
@@ -28,6 +31,7 @@ class Settings(BaseSettings):
     worker_poll_seconds: int = 10
 
     # AI
+    free_ai_only: bool = os.getenv("VERCEL") == "1"
     ai_mode: str = "auto"  # auto | mock | live
     groq_api_key: str = ""
     anthropic_api_key: str = ""
@@ -63,6 +67,25 @@ class Settings(BaseSettings):
     azure_speech_key: str = ""
     azure_speech_region: str = "uaenorth"
     ffmpeg_bin: str = "ffmpeg"
+    ffprobe_bin: str = "ffprobe"
+
+    @field_validator("ffmpeg_bin", "ffprobe_bin")
+    @classmethod
+    def _local_media_tool(cls, value: str) -> str:
+        if value not in ("ffmpeg", "ffprobe"):
+            return value
+        if os.name == "nt":
+            exe = Path(__file__).resolve().parents[1] / ".venv" / "media" / (value + ".exe")
+            if exe.is_file():
+                return str(exe)
+        elif not shutil.which(value):
+            # Use the packaged Linux executables without downloading code on a request.
+            spec = find_spec("ffmpeg_binaries")
+            if spec and spec.origin:
+                exe = Path(spec.origin).parent / "binaries" / value
+                if exe.is_file() and os.access(exe, os.X_OK):
+                    return str(exe)
+        return value
 
     # Storage for rendered images (must be publicly reachable for Instagram publishing)
     storage_backend: str = "local"  # local | s3
@@ -102,7 +125,7 @@ class Settings(BaseSettings):
 
     def export_ai_env(self) -> None:
         """Copies AI keys loaded from .env into os.environ so LiteLLM discovers them automatically."""
-        for k in AI_KEY_VARS:
+        for k in (("GROQ_API_KEY",) if self.free_ai_only else AI_KEY_VARS):
             val = getattr(self, k.lower(), "")
             if val and not os.environ.get(k):
                 os.environ[k] = val
@@ -138,12 +161,18 @@ class Settings(BaseSettings):
     def ai_live(self) -> bool:
         if self.ai_mode == "mock":
             return False
+        if self.free_ai_only:
+            return bool(self.groq_api_key.strip() or os.environ.get("GROQ_API_KEY", "").strip())
         if self.ai_mode == "live":
             return True
         return any(os.environ.get(k) or getattr(self, k.lower(), "") for k in AI_KEY_VARS)
 
     @property
     def image_backend(self) -> str:
+        if self.free_ai_only:
+            if self.ai_mode == "mock":
+                return "mock"
+            return "cloudflare" if self.cf_account_id.strip() and self.cf_api_token.strip() else "off"
         if self.image_provider != "auto":
             return self.image_provider
         if self.fal_key:
@@ -154,14 +183,18 @@ class Settings(BaseSettings):
 
     @property
     def stock_backend(self) -> str:
+        if self.free_ai_only and self.ai_mode == "mock":
+            return "mock"
         if self.pexels_api_key:
             return "pexels"
         if self.pixabay_api_key:
             return "pixabay"
-        return "mock" if not self.ai_live else ""
+        return "mock" if not self.ai_live and not self.free_ai_only else ""
 
     @property
     def voice_backend(self) -> str:
+        if self.free_ai_only:
+            return "mock" if self.ai_mode == "mock" else "edge"
         if self.tts_provider != "auto":
             return self.tts_provider
         if self.azure_speech_key:

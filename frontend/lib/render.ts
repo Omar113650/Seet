@@ -1,4 +1,5 @@
 // Draws logos and post designs on canvas with real Arabic web fonts (correct shaping, no AI text artifacts).
+import { type as drawType } from "./designs/kit";
 import { ICONS } from "./catalog";
 import { TEMPLATES } from "./templates";
 import type { Dna, Post } from "./types";
@@ -31,7 +32,12 @@ export function lum(hex: string) {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
-export const onColor = (bg: string, dark: string, light: string) => (lum(bg) > 0.45 ? dark : light);
+export function onColor(bg: string, dark: string, light: string) {
+  const l = lum(bg) + .05;
+  const ratio = (color: string) => Math.max(l / (lum(color) + .05), (lum(color) + .05) / l);
+  const best = ratio(dark) >= ratio(light) ? dark : light;
+  return ratio(best) >= 4.5 ? best : ratio("#000000") > ratio("#ffffff") ? "#000000" : "#ffffff";
+}
 
 export function drawIcon(ctx: CanvasRenderingContext2D, key: string, cx: number, cy: number, size: number, color: string, lw = 7) {
   ctx.save();
@@ -194,18 +200,38 @@ function textBlock(ctx: CanvasRenderingContext2D, o: {
   return total;
 }
 
+// Associate a preloaded transparent logo with the rendering context only during this artwork.
+const brandLogos = new WeakMap<CanvasRenderingContext2D, HTMLImageElement>();
+function useLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null) {
+  if (logo) brandLogos.set(ctx, logo);
+  else brandLogos.delete(ctx);
+}
+
 export function brandMark(ctx: CanvasRenderingContext2D, dna: Dna, x: number, y: number, color: string, align: "right" | "center" = "right", size = 44) {
+  const logo = brandLogos.get(ctx);
+  if (logo) {
+    const scale = Math.min(400 / logo.width, size * 1.85 / logo.height);
+    const w = logo.width * scale, h = logo.height * scale;
+    const ink = document.createElement("canvas");
+    ink.width = Math.ceil(w * 2); ink.height = Math.ceil(h * 2);
+    const brush = ink.getContext("2d")!;
+    brush.drawImage(logo, 0, 0, ink.width, ink.height);
+    brush.globalCompositeOperation = "source-in";
+    brush.fillStyle = color; brush.fillRect(0, 0, ink.width, ink.height);
+    ctx.drawImage(ink, x - (align === "right" ? w : w / 2), y - h / 2, w, h);
+    return;
+  }
   const n = nameOf(dna);
   setFont(ctx, 700, size, dna.font_ar);
   ctx.textBaseline = "middle";
-  const tw = ctx.measureText(n.ar).width;
+  const tw = Math.min(430, ctx.measureText(n.ar).width);
   const icon = size * 1.15, gap = 14;
   const total = tw + gap + icon;
   const right = align === "right" ? x : x + total / 2;
   drawIcon(ctx, dna.icon, right - icon / 2, y, icon, color, 8);
   ctx.fillStyle = color;
   ctx.textAlign = "right";
-  ctx.fillText(n.ar, right - icon - gap, y + 2);
+  ctx.fillText(n.ar, right - icon - gap, y + 2, tw);
 }
 
 function badge(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, bg: string, fg: string, size = 40) {
@@ -230,20 +256,34 @@ export async function drawPost(cv: HTMLCanvasElement, dna: Dna, post: PostLike) 
   turns.set(cv, turn);
   await ensureFont(dna.font_ar, post.headline + nameOf(dna).ar);
   await ensureFont("IBM Plex Sans Arabic", "نص عربي");
-  const img = post.bg_url ? await loadImage(post.bg_url) : null;
+  const background = post.bg_url ? await loadImage(post.bg_url) : null;
+  // The keyless backend returns 16px swatches for testing, never export one as a photograph.
+  const img = background && background.naturalWidth > 16 ? background : null;
   const full = post.format !== "reel" && d.mode === "ai" && d.ai_design_url ? await loadImage(d.ai_design_url) : null;
-  const product = !full && post.format !== "reel" && d.layout?.startsWith("car_") ? await import("./designs") : null;
+  const hasCutLayout = d.layout?.startsWith("car_") || d.layout?.startsWith("product_");
+  const product = !full && post.format !== "reel" && hasCutLayout ? await import("./designs") : null;
   const art = product && product.DESIGNS[d.layout!] ? await product.loadArt(dna, post) : null;
+  const logo = dna.logo_url ? await loadImage(dna.logo_url) : null;
   if (turns.get(cv) !== turn) return; // a newer draw on this canvas started while the pictures were loading
   cv.width = W;
   cv.height = art && !tall ? product!.RATIOS[d.ratio || "1:1"] : H;
   const ctx = cv.getContext("2d")!;
   ctx.direction = "rtl";
+  useLogo(ctx, logo);
   if (art) { product!.paint(ctx, d.layout!, cv.height, art); return; }
+  if (full && full.naturalWidth <= 16) {
+    TEMPLATES.dispatch.draw({ ctx, W, H, tall, dna, p, post, d, img: null });
+    return;
+  }
   if (full) { drawCover(ctx, full, 0, 0, W, H); return; } // a complete design made by the image model
   const template = TEMPLATES[d.layout || ""];
-  if (template && (img || !template.needsPhoto)) { template.draw({ ctx, W, H, tall, dna, p, post, d, img }); return; }
-  let layout: string = template || d.layout?.startsWith("car_") ? (img ? "photo_overlay" : "bold") : d.layout || "bold";
+  if (template || hasCutLayout) {
+    // An artwork awaiting photography should still have a deliberate hierarchy.
+    const chosen = template && (img || !template.needsPhoto) ? template : TEMPLATES[img ? "folio" : "dispatch"];
+    chosen.draw({ ctx, W, H, tall, dna, p, post, d, img });
+    return;
+  }
+  let layout: string = d.layout || "bold";
   if ((layout === "photo_overlay" || layout === "photo_split") && !img) layout = "bold";
   const M = 80, badgeText = d.badge || "", sub = d.subheadline || "";
 
@@ -355,40 +395,14 @@ export async function downloadCanvas(cv: HTMLCanvasElement, filename: string) {
 export type ReelSceneLike = { text: string; sub?: string; bg_url?: string | null };
 const RW = 1080, RH = 1920;
 
-/** Words on solid rounded boxes, line by line, like modern reel captions. Returns the bottom y. */
-function captionBoxes(ctx: CanvasRenderingContext2D, text: string, cy: number, size: number, fam: string, bg: string, fg: string) {
-  setFont(ctx, 800, size, fam);
-  let lines = wrap(ctx, text, RW - 260);
-  while (lines.length > 3 && size > 64) { size -= 6; setFont(ctx, 800, size, fam); lines = wrap(ctx, text, RW - 260); }
-  const lh = size * 1.42, padX = size * 0.42;
-  let y = cy - (lines.length * lh) / 2;
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  lines.forEach((l) => {
-    const w = ctx.measureText(l).width + padX * 2;
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
-    rrect(ctx, RW / 2 - w / 2, y + 6, w, lh - 12, size * 0.28);
-    ctx.fillStyle = bg; ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = fg;
-    ctx.fillText(l, RW / 2, y + lh / 2 + 2);
-    y += lh;
-  });
-  return y;
-}
-
-/** Subtitle of the spoken line, low in the frame but above the platform's caption area. */
+// Keep type clear of the action in the middle and of the platform controls.
 function subtitle(ctx: CanvasRenderingContext2D, text: string) {
-  setFont(ctx, 700, 50, "IBM Plex Sans Arabic");
-  const lines = wrap(ctx, text, RW - 220).slice(0, 3);
-  const lh = 70, top = 1330 - (lines.length - 1) * lh;
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  lines.forEach((l, i) => {
-    const w = ctx.measureText(l).width + 44;
-    rrect(ctx, RW / 2 - w / 2, top + i * lh - lh / 2 + 6, w, lh - 10, 14);
-    ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fill();
-    ctx.fillStyle = "#FFFFFF"; ctx.fillText(l, RW / 2, top + i * lh + 2);
-  });
+  const options = { size: 50, h: 300, lines: 5, lead: 1.4, align: "center" as const, color: "#FFFFFF" };
+  const height = drawType(ctx, text, 0, 0, 824, { ...options, dry: true });
+  const top = 1480 - height;
+  ctx.fillStyle = "rgba(8,10,13,.78)";
+  rrect(ctx, 84, top - 16, 880, height + 32, 18); ctx.fill();
+  drawType(ctx, text, 524, top, 824, options);
 }
 
 export async function drawReelScene(cv: HTMLCanvasElement, dna: Dna, scene: ReelSceneLike, index: number, total: number, withPhoto = false,
@@ -397,67 +411,71 @@ export async function drawReelScene(cv: HTMLCanvasElement, dna: Dna, scene: Reel
   const ctx = cv.getContext("2d")!;
   const p = palette(dna);
   await ensureFont(dna.font_ar, scene.text + nameOf(dna).ar);
-  await ensureFont("IBM Plex Sans Arabic", scene.sub || "نص");
+  await ensureFont("IBM Plex Sans Arabic", [scene.sub, caption, "نص"].join(" "));
+  useLogo(ctx, dna.logo_url ? await loadImage(dna.logo_url) : null);
   ctx.clearRect(0, 0, RW, RH);
   ctx.direction = "rtl";
   if (withPhoto) { // preview only: the real video gets the moving photo from ffmpeg
     const img = scene.bg_url ? await loadImage(scene.bg_url) : null;
-    if (img) drawCover(ctx, img, 0, 0, RW, RH);
-    else { ctx.fillStyle = p.dark; ctx.fillRect(0, 0, RW, RH); }
+    if (img) {
+      // Show the midpoint of the camera pan, matching _prep_photo in reels/render.py.
+      const ratio = img.width / img.height;
+      const padX = RW * 0.05, padY = RH * 0.05;
+      const fill = () => drawCover(ctx, img, -padX, -padY, RW * 1.1, RH * 1.1);
+      if (ratio >= 0.51 && ratio <= 0.62) {
+        fill();
+      } else {
+        ctx.save();
+        ctx.filter = "blur(36px) brightness(0.8)";
+        fill();
+        ctx.restore();
+        const scale = 0.9 * Math.min(RW / img.width, RH / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (RW - w) / 2, (RH - h) / 2, w, h);
+      }
+    } else { ctx.fillStyle = p.dark; ctx.fillRect(0, 0, RW, RH); }
   }
-  // soft shade top and bottom so white text and the platform's own buttons stay readable on any photo
-  let g = ctx.createLinearGradient(0, 0, 0, 420);
-  g.addColorStop(0, rgba(p.dark, 0.55)); g.addColorStop(1, rgba(p.dark, 0));
-  ctx.fillStyle = g; ctx.fillRect(0, 0, RW, 420);
-  g = ctx.createLinearGradient(0, RH * 0.45, 0, RH);
-  g.addColorStop(0, rgba(p.dark, 0)); g.addColorStop(1, rgba(p.dark, 0.75));
-  ctx.fillStyle = g; ctx.fillRect(0, RH * 0.45, RW, RH * 0.55);
-
-  brandMark(ctx, dna, RW / 2, 190, "#FFFFFF", "center", 40);
+  const shade = ctx.createLinearGradient(0, 0, 0, RH);
+  shade.addColorStop(0, "rgba(0,0,0,.7)");
+  shade.addColorStop(.30, "rgba(0,0,0,.63)");
+  shade.addColorStop(.48, "rgba(0,0,0,0)");
+  shade.addColorStop(.68, "rgba(0,0,0,.08)");
+  shade.addColorStop(1, "rgba(0,0,0,.64)");
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, RW, RH);
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 14;
+  brandMark(ctx, dna, 942, 262, "#FFFFFF", "right", 38);
   const hook = index === 0;
-  const boxBg = hook ? p.accent : p.primary;
-  const y = caption ? (hook ? RH * 0.4 : RH * 0.48) : (hook ? RH * 0.46 : RH * 0.6);
-  const bottom = captionBoxes(ctx, scene.text, y, hook ? 104 : 88, dna.font_ar, boxBg, onColor(boxBg, p.dark, "#FFFFFF"));
-  if (scene.sub) {
-    setFont(ctx, 600, 46, "IBM Plex Sans Arabic");
-    ctx.fillStyle = "#FFFFFF"; ctx.textAlign = "center";
-    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 18;
-    wrap(ctx, scene.sub, RW - 280).slice(0, 2).forEach((l, i) => ctx.fillText(l, RW / 2, bottom + 50 + i * 64));
-    ctx.restore();
+  const title = { size: hook ? 100 : 80, h: 270, lines: 3, weight: 800, fam: dna.font_ar, color: "#ffffff" };
+  const y = 338;
+  const h = drawType(ctx, scene.text, 942, y, 850, title);
+  if (scene.sub && scene.sub !== caption) {
+    drawType(ctx, scene.sub, 942, y + h + 18, 836, { size: 46, h: 130, lines: 2, color: "#ffffff", weight: 600 });
   }
-  // progress dots: where we are in the story
-  const dot = 14, gap = 14, w = total * dot + (total - 1) * gap;
-  for (let i = 0; i < total; i++) {
-    ctx.beginPath();
-    ctx.arc(RW / 2 + w / 2 - dot / 2 - i * (dot + gap), 268, dot / 2, 0, Math.PI * 2);
-    ctx.fillStyle = i === index ? "#FFFFFF" : "rgba(255,255,255,.4)"; ctx.fill();
-  }
-  if (caption) subtitle(ctx, caption);
+  ctx.restore();
+  ctx.fillStyle = rgba("#FFFFFF", .42); ctx.fillRect(94, 258, 160, 7);
+  const progress = 160 * (index + 1) / Math.max(1, total);
+  ctx.fillStyle = p.accent; ctx.fillRect(254 - progress, 258, progress, 7);
+  if (caption && caption !== scene.text) subtitle(ctx, caption);
 }
 
 export async function drawReelOutro(cv: HTMLCanvasElement, dna: Dna, cta: string) {
   cv.width = RW; cv.height = RH;
   const ctx = cv.getContext("2d")!;
   const p = palette(dna), n = nameOf(dna);
-  await ensureFont(dna.font_ar, n.ar + cta);
-  await ensureFont(dna.font_en, n.en);
-  const g = ctx.createLinearGradient(0, 0, RW, RH);
-  g.addColorStop(0, p.primary); g.addColorStop(1, p.dark);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, RW, RH);
-  const fg = onColor(p.primary, p.dark, "#FFFFFF");
-  ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  rrect(ctx, RW / 2 - 130, 560, 260, 260, 64); ctx.fillStyle = rgba("#FFFFFF", 0.12); ctx.fill();
-  drawIcon(ctx, dna.icon, RW / 2, 690, 170, p.accent, 7);
-  ctx.fillStyle = fg;
-  fit(ctx, n.ar, 800, 132, dna.font_ar, RW - 200); ctx.fillText(n.ar, RW / 2, 960);
-  if (dna.tagline_ar) {
-    ctx.globalAlpha = 0.85; fit(ctx, dna.tagline_ar, 500, 50, dna.font_ar, RW - 220); ctx.fillText(dna.tagline_ar, RW / 2, 1080); ctx.globalAlpha = 1;
+  await Promise.all([ensureFont(dna.font_ar, n.ar + cta), ensureFont("IBM Plex Sans Arabic", cta)]);
+  const logo = dna.logo_url ? await loadImage(dna.logo_url) : null;
+  ctx.fillStyle = p.light; ctx.fillRect(0, 0, RW, RH);
+  ctx.direction = "rtl";
+  if (logo) {
+    useLogo(ctx, logo);
+    brandMark(ctx, dna, 540, 798, p.dark, "center", 124);
+  } else {
+    drawType(ctx, n.ar, 540, 710, 860, { size: 136, h: 200, fam: dna.font_ar, align: "center", color: p.dark });
   }
+  drawType(ctx, dna.tagline_ar, 540, 964, 826, { size: 52, h: 142, weight: 500, align: "center", color: p.dark });
   if (cta) {
-    setFont(ctx, 800, 54, "IBM Plex Sans Arabic");
-    const tw = Math.min(RW - 200, ctx.measureText(cta).width + 120), h = 120;
-    rrect(ctx, RW / 2 - tw / 2, 1210, tw, h, h / 2); ctx.fillStyle = p.accent; ctx.fill();
-    ctx.fillStyle = onColor(p.accent, p.dark, "#FFFFFF");
-    fit(ctx, cta, 800, 54, "IBM Plex Sans Arabic", tw - 80); ctx.fillText(cta, RW / 2, 1272);
+    ctx.fillStyle = p.primary; ctx.fillRect(482, 1156, 116, 8);
+    drawType(ctx, cta, 540, 1230, 824, { size: 64, h: 198, fam: dna.font_ar, align: "center", color: p.dark });
   }
 }

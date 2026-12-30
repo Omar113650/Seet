@@ -9,6 +9,7 @@ import zlib
 import pytest
 
 from app import jobs
+from app.config import get_settings
 from app.reels import music
 from app.social import meta
 
@@ -16,7 +17,7 @@ from .conftest import register
 from .test_features import ready_brand
 from .test_flow import PNG, run_job
 
-needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+needs_ffmpeg = pytest.mark.skipif(not shutil.which(get_settings().ffmpeg_bin) or not shutil.which(get_settings().ffprobe_bin), reason="ffmpeg not installed")
 
 
 def overlay_png(w=1080, h=1920) -> bytes:
@@ -95,10 +96,11 @@ def test_render_reel_and_publish_video(client, monkeypatch):
 
     from app.storage import load_bytes
     import tempfile
-    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
-        f.write(load_bytes(res["video_url"]))
-        f.flush()
-        info = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0", f.name],
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as work:
+        path = Path(work) / "check.mp4"
+        path.write_bytes(load_bytes(res["video_url"]))
+        info = subprocess.run([get_settings().ffprobe_bin, "-v", "error", "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0", str(path)],
                               capture_output=True, text=True).stdout
     assert "h264,1080,1920" in info and "aac" in info
 
