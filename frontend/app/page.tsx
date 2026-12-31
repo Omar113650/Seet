@@ -173,7 +173,7 @@ export default function Landing() {
 
         <div className="brz-hero-visual anim-art">
           <BrancherzArt
-            name="hero-falcon"
+            name="hero-owl"
             alt="Seet - فريق التسويق بالذكاء الاصطناعي"
             className="brz-hero-art"
           />

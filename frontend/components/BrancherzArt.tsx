@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 type ArtName =
+  | "hero-owl"
   | "hero-falcon"
   | "services-nest"
   | "about-falcon"
@@ -39,7 +40,7 @@ export default function BrancherzArt({
   const editorial = EDITORIAL_PHOTOS[name];
 
   useEffect(() => {
-    if (name === "hero-falcon" || editorial) {
+    if (name === "hero-owl" || name === "hero-falcon" || editorial) {
       setPhotoReady(false);
       return;
     }
@@ -76,7 +77,7 @@ export default function BrancherzArt({
     return <img src={`/images/${name}.jpg`} alt={alt} className={className} />;
   }
 
-  if (name === "hero-falcon") {
+  if (name === "hero-owl" || name === "hero-falcon") {
     return (
       <svg viewBox="0 0 520 480" className={className} role="img" aria-label={alt}>
         <defs>
@@ -86,7 +87,7 @@ export default function BrancherzArt({
             <stop offset="100%" stopColor="#9418B8" />
           </linearGradient>
           <radialGradient id="brz-aura" cx="50%" cy="55%" r="50%">
-            <stop offset="0%" stopColor="#C109D9" stopOpacity="0.34" />
+            <stop offset="0%" stopColor="#C109D9" stopOpacity="0.36" />
             <stop offset="100%" stopColor="#070707" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="brz-jacket" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -94,13 +95,31 @@ export default function BrancherzArt({
             <stop offset="55%" stopColor="#1B2230" />
             <stop offset="100%" stopColor="#10131C" />
           </linearGradient>
-          <linearGradient id="brz-plumage" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#F5E6D3" />
-            <stop offset="65%" stopColor="#D4A373" />
-            <stop offset="100%" stopColor="#9C6644" />
+          <linearGradient id="brz-owl-brow-l" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#F5E9FA" />
+            <stop offset="52%" stopColor="#D998EC" />
+            <stop offset="100%" stopColor="#B845D9" />
+          </linearGradient>
+          <linearGradient id="brz-owl-brow-r" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#F5E9FA" />
+            <stop offset="52%" stopColor="#D998EC" />
+            <stop offset="100%" stopColor="#B845D9" />
+          </linearGradient>
+          <radialGradient id="brz-owl-iris" cx="42%" cy="38%" r="58%">
+            <stop offset="0%" stopColor="#E652FF" />
+            <stop offset="58%" stopColor="#B312D4" />
+            <stop offset="100%" stopColor="#5D0878" />
+          </radialGradient>
+          <linearGradient id="brz-owl-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#E85EFF" stopOpacity="0.9" />
+            <stop offset="50%" stopColor="#BC6ECC" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#9418B8" stopOpacity="0.15" />
           </linearGradient>
           <clipPath id="brz-hero-clip">
             <rect x="0" y="0" width="520" height="432" rx="34" />
+          </clipPath>
+          <clipPath id="brz-owl-eyes-clip">
+            <path d="M-98 -68 L-52 -52 L-28 -44 L0 -16 L28 -44 L52 -52 L98 -68 L98 44 L-98 44 Z" />
           </clipPath>
         </defs>
 
@@ -112,42 +131,147 @@ export default function BrancherzArt({
           fill="url(#brz-sq)"
         />
 
-        {/* Crisp editorial geometric falcon emblem emerging from the Vivid Mulberry arch */}
+        {/* Crisp editorial geometric owl mascot emerging from the Vivid Mulberry arch */}
         <g clipPath="url(#brz-hero-clip)">
           <g transform="translate(260, 268)">
-            {/* Sleek dark tailored jacket shoulders */}
+            {/* Sleek dark tailored jacket shoulders (exact Seet mascot signature) */}
             <path
               d="M-142 172 C-132 102 -88 60 -38 48 L38 48 C88 60 132 102 142 172 Z"
               fill="url(#brz-jacket)"
             />
             <path d="M-142 172 C-132 102 -88 60 -38 48 L-14 114 L-60 172 Z" fill="#141925" opacity="0.7" />
             <path d="M142 172 C132 102 88 60 38 48 L14 114 L60 172 Z" fill="#141925" opacity="0.7" />
+
             {/* Crisp Lapel Lines */}
-            <path d="M-58 54 L-16 122 L0 94 L16 122 L58 54" fill="none" stroke="#BC6ECC" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.75" />
+            <path
+              d="M-58 54 L-16 122 L0 94 L16 122 L58 54"
+              fill="none"
+              stroke="#BC6ECC"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.78"
+            />
+
             {/* Sculpted Chest Plumage */}
             <path d="M-34 48 L0 124 L34 48 Z" fill="#F1F1F1" opacity="0.95" />
-            <path d="M-20 68 L0 80 L20 68 M-14 90 L0 100 L14 90" fill="none" stroke="#635766" strokeWidth="2.4" strokeLinecap="round" />
-            {/* Razor-sharp Low-Poly Editorial Peregrine Falcon Profile looking right toward Hala! */}
-            {/* Back of head & neck silhouette */}
-            <path d="M-54 52 L-62 -22 L-40 -88 L12 -108 L54 -76 L46 -28 L34 52 Z" fill="#18121D" />
-            {/* Crown metallic highlight facet */}
-            <path d="M-40 -88 L12 -108 L46 -78 L4 -74 Z" fill="#3B2E45" />
-            {/* Mid brow & cheek dark hood */}
-            <path d="M-40 -88 L4 -74 L26 -42 L-24 -26 L-56 -30 Z" fill="#251C2C" />
-            {/* Peregrine white cheek facet */}
-            <path d="M-28 -24 L24 -34 L34 10 L10 38 L-30 28 Z" fill="#F1F1F1" />
-            {/* Iconic peregrine black malar stripe */}
-            <path d="M2 -34 L18 -32 L8 14 L-6 10 Z" fill="#070707" />
-            {/* Fierce angled eye */}
-            <path d="M4 -56 L28 -52 L22 -38 L2 -44 Z" fill="#070707" />
-            <circle cx="16" cy="-47" r="4" fill="#F1F1F1" />
-            <path d="M-2 -60 L34 -56" stroke="#BC6ECC" strokeWidth="2.5" strokeLinecap="round" />
-            {/* Sculpted hooked raptor beak pointing right */}
-            <path d="M42 -58 C76 -54 96 -30 88 -6 C74 -20 56 -24 38 -26 Z" fill="#F1F1F1" />
-            <path d="M42 -58 C68 -54 84 -38 88 -12 C74 -30 58 -36 40 -40 Z" fill="#BC6ECC" />
-            <path d="M38 -26 L70 -20 L48 -10 L34 -14 Z" fill="#635766" />
+            <path
+              d="M-20 68 L0 80 L20 68 M-14 90 L0 100 L14 90"
+              fill="none"
+              stroke="#635766"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+
             {/* Vivid Mulberry Spark Lapel Pin */}
-            <path d="M-66 112 l4.5 -11 l11 -4.5 l-11 -4.5 l-4.5 -11 l-4.5 11 l-11 4.5 l11 4.5 z" fill="#C109D9" />
+            <path
+              d="M-66 112 l4.5 -11 l11 -4.5 l-11 -4.5 l-4.5 -11 l-4.5 11 l-11 4.5 l11 4.5 z"
+              fill="#C109D9"
+            />
+
+            {/* Razor-sharp Low-Poly Editorial Owl Head */}
+            {/* Base dark obsidian-plum head silhouette */}
+            <path
+              d="M-64 46 L-82 -10 L-72 -68 L-40 -104 L0 -110 L40 -104 L72 -68 L82 -10 L64 46 L34 56 L-34 56 Z"
+              fill="#18121D"
+            />
+            {/* Crown metallic highlight facet */}
+            <path d="M-40 -104 L0 -110 L40 -104 L26 -74 L0 -82 L-26 -74 Z" fill="#3B2E45" />
+            {/* Left & Right temple geometric facets */}
+            <path d="M-72 -68 L-40 -104 L-26 -74 L-58 -52 Z" fill="#2B1F37" />
+            <path d="M72 -68 L40 -104 L26 -74 L58 -52 Z" fill="#23192D" />
+            {/* Subtle neon-lilac rim light across crown */}
+            <path
+              d="M-70 -66 L-40 -104 L0 -110 L40 -104 L70 -66"
+              fill="none"
+              stroke="url(#brz-owl-rim)"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Lower facial disc & sculpted cheek facets */}
+            <path d="M-82 -10 L-64 46 L-28 54 L-12 12 L-64 2 Z" fill="#251C2C" />
+            <path d="M82 -10 L64 46 L28 54 L12 12 L64 2 Z" fill="#1F1727" />
+            {/* Crisp white chin plumage blending into shirt */}
+            <path d="M-36 46 L-14 14 L0 26 L14 14 L36 46 L34 56 L-34 56 Z" fill="#F1F1F1" opacity="0.95" />
+
+            {/* Fierce Large Glowing Owl Eyes clipped cleanly beneath the sweeping V-brow */}
+            <g clipPath="url(#brz-owl-eyes-clip)">
+              {/* Deep dark eye sockets */}
+              <circle cx="-34" cy="-26" r="32" fill="#0B0810" />
+              <circle cx="34" cy="-26" r="32" fill="#0B0810" />
+
+              {/* Left Eye */}
+              <circle cx="-34" cy="-26" r="28" fill="#F1F1F1" />
+              <circle cx="-34" cy="-26" r="24.5" fill="none" stroke="#E2C3F4" strokeWidth="2.5" />
+              <circle cx="-28" cy="-27" r="19.5" fill="#160E1E" />
+              <circle cx="-28" cy="-27" r="16" fill="url(#brz-owl-iris)" />
+              <circle cx="-27" cy="-27" r="9" fill="#070707" />
+              <circle cx="-32" cy="-32" r="3.6" fill="#FFFFFF" />
+              <circle cx="-22" cy="-22" r="1.6" fill="#F1F1F1" opacity="0.88" />
+
+              {/* Right Eye */}
+              <circle cx="34" cy="-26" r="28" fill="#F1F1F1" />
+              <circle cx="34" cy="-26" r="24.5" fill="none" stroke="#E2C3F4" strokeWidth="2.5" />
+              <circle cx="28" cy="-27" r="19.5" fill="#160E1E" />
+              <circle cx="28" cy="-27" r="16" fill="url(#brz-owl-iris)" />
+              <circle cx="29" cy="-27" r="9" fill="#070707" />
+              <circle cx="24" cy="-32" r="3.6" fill="#FFFFFF" />
+              <circle cx="34" cy="-22" r="1.6" fill="#F1F1F1" opacity="0.88" />
+            </g>
+
+            {/* Dark shadow bevel directly under the sweeping V-brow */}
+            <path
+              d="M0 -12 L-30 -40 L-60 -52 L-106 -124 L-54 -72 L0 -32 L54 -72 L106 -124 L60 -52 L30 -40 Z"
+              fill="#0D0812"
+              opacity="0.9"
+            />
+
+            {/* Signature Sweeping Geometric V-Brow & Pointed Ear-Tufts */}
+            {/* Left Horn/Brow */}
+            <path
+              d="M0 -42 C-28 -68 -68 -90 -108 -132 C-78 -78 -52 -54 -28 -44 L0 -16 Z"
+              fill="url(#brz-owl-brow-l)"
+            />
+            <path
+              d="M0 -42 C-28 -68 -68 -90 -108 -132 C-72 -88 -46 -66 -22 -52 L0 -32 Z"
+              fill="#FAF2FE"
+              opacity="0.65"
+            />
+
+            {/* Right Horn/Brow */}
+            <path
+              d="M0 -42 C28 -68 68 -90 108 -132 C78 -78 52 -54 28 -44 L0 -16 Z"
+              fill="url(#brz-owl-brow-r)"
+            />
+            <path
+              d="M0 -42 C28 -68 68 -90 108 -132 C72 -88 46 -66 22 -52 L0 -32 Z"
+              fill="#FAF2FE"
+              opacity="0.65"
+            />
+
+            {/* Crisp Faceted Geometric Owl Beak nestled cleanly at the V-center */}
+            <path d="M0 -18 L-13 0 L0 19 Z" fill="#F1F1F1" />
+            <path d="M0 -18 L13 0 L0 19 Z" fill="#BC6ECC" />
+            <path d="M-8 5 L0 19 L8 5 L0 9 Z" fill="#635766" />
+            <path
+              d="M-12 -1 L0 -17 L12 -1"
+              fill="none"
+              stroke="#18121D"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+
+            {/* Subtle glowing neon energy ribbon across jacket shoulder (echoing reference owl) */}
+            <path
+              d="M-128 134 Q0 104 128 122"
+              fill="none"
+              stroke="#E066FF"
+              strokeWidth="2"
+              strokeLinecap="round"
+              opacity="0.48"
+            />
           </g>
         </g>
       </svg>
