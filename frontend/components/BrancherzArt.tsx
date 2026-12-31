@@ -131,7 +131,7 @@ export default function BrancherzArt({
           fill="url(#brz-sq)"
         />
 
-        {/* Crisp editorial geometric owl mascot emerging from the Vivid Mulberry arch */}
+        {/* Crisp editorial geometric owl mascot looking directly at the viewer */}
         <g clipPath="url(#brz-hero-clip)">
           <g transform="translate(260, 268)">
             {/* Sleek dark tailored jacket shoulders (exact Seet mascot signature) */}
@@ -169,7 +169,7 @@ export default function BrancherzArt({
               fill="#C109D9"
             />
 
-            {/* Razor-sharp Low-Poly Editorial Owl Head */}
+            {/* Razor-sharp Low-Poly Editorial Owl Head — Front Gaze */}
             {/* Base dark obsidian-plum head silhouette */}
             <path
               d="M-64 46 L-82 -10 L-72 -68 L-40 -104 L0 -110 L40 -104 L72 -68 L82 -10 L64 46 L34 56 L-34 56 Z"
@@ -196,7 +196,7 @@ export default function BrancherzArt({
             {/* Crisp white chin plumage blending into shirt */}
             <path d="M-36 46 L-14 14 L0 26 L14 14 L36 46 L34 56 L-34 56 Z" fill="#F1F1F1" opacity="0.95" />
 
-            {/* Fierce Large Glowing Owl Eyes clipped cleanly beneath the sweeping V-brow */}
+            {/* Fierce Large Glowing Owl Eyes looking straight at viewer */}
             <g clipPath="url(#brz-owl-eyes-clip)">
               {/* Deep dark eye sockets */}
               <circle cx="-34" cy="-26" r="32" fill="#0B0810" />
@@ -205,20 +205,20 @@ export default function BrancherzArt({
               {/* Left Eye */}
               <circle cx="-34" cy="-26" r="28" fill="#F1F1F1" />
               <circle cx="-34" cy="-26" r="24.5" fill="none" stroke="#E2C3F4" strokeWidth="2.5" />
-              <circle cx="-28" cy="-27" r="19.5" fill="#160E1E" />
-              <circle cx="-28" cy="-27" r="16" fill="url(#brz-owl-iris)" />
-              <circle cx="-27" cy="-27" r="9" fill="#070707" />
-              <circle cx="-32" cy="-32" r="3.6" fill="#FFFFFF" />
-              <circle cx="-22" cy="-22" r="1.6" fill="#F1F1F1" opacity="0.88" />
+              <circle cx="-30" cy="-26" r="19.5" fill="#160E1E" />
+              <circle cx="-30" cy="-26" r="16" fill="url(#brz-owl-iris)" />
+              <circle cx="-30" cy="-26" r="9" fill="#070707" />
+              <circle cx="-35" cy="-31" r="3.6" fill="#FFFFFF" />
+              <circle cx="-25" cy="-21" r="1.6" fill="#F1F1F1" opacity="0.88" />
 
               {/* Right Eye */}
               <circle cx="34" cy="-26" r="28" fill="#F1F1F1" />
               <circle cx="34" cy="-26" r="24.5" fill="none" stroke="#E2C3F4" strokeWidth="2.5" />
-              <circle cx="28" cy="-27" r="19.5" fill="#160E1E" />
-              <circle cx="28" cy="-27" r="16" fill="url(#brz-owl-iris)" />
-              <circle cx="29" cy="-27" r="9" fill="#070707" />
-              <circle cx="24" cy="-32" r="3.6" fill="#FFFFFF" />
-              <circle cx="34" cy="-22" r="1.6" fill="#F1F1F1" opacity="0.88" />
+              <circle cx="30" cy="-26" r="19.5" fill="#160E1E" />
+              <circle cx="30" cy="-26" r="16" fill="url(#brz-owl-iris)" />
+              <circle cx="30" cy="-26" r="9" fill="#070707" />
+              <circle cx="25" cy="-31" r="3.6" fill="#FFFFFF" />
+              <circle cx="35" cy="-21" r="1.6" fill="#F1F1F1" opacity="0.88" />
             </g>
 
             {/* Dark shadow bevel directly under the sweeping V-brow */}
@@ -263,7 +263,7 @@ export default function BrancherzArt({
               strokeLinejoin="round"
             />
 
-            {/* Subtle glowing neon energy ribbon across jacket shoulder (echoing reference owl) */}
+            {/* Subtle glowing neon energy ribbon across jacket shoulder */}
             <path
               d="M-128 134 Q0 104 128 122"
               fill="none"
